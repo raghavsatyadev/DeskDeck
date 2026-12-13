@@ -138,7 +138,7 @@ namespace DeskHelper
                 if (!Win32.CreateProcessAsUser(dupToken, null, cmdLine, IntPtr.Zero, IntPtr.Zero, true, Win32.CREATE_NO_WINDOW, IntPtr.Zero, null, ref si, out pi))
                     throw new Win32Exception(Marshal.GetLastWin32Error(), "CreateProcessAsUser on Winlogon failed");
 
-                uint waitRes = Win32.WaitForSingleObject(pi.hProcess, 10000);
+                uint waitRes = Win32.WaitForSingleObject(pi.hProcess, 15000);
                 uint exitCode = 1;
                 if (waitRes == Win32.WAIT_TIMEOUT)
                 {
@@ -172,28 +172,40 @@ namespace DeskHelper
             SendMouseNudge();
             Thread.Sleep(450);
 
-            // 2. Dismiss lock-screen curtain
+            // 2. Reliably dismiss Windows 11 LockApp curtain (click + Space) and wait for slide-up animation
+            SendMouseClick();
+            Thread.Sleep(250);
             SendVirtualKey(Win32.VK_SPACE);
-            Thread.Sleep(850);
+            Thread.Sleep(1400);
 
             // 3. Clear any stale digits from an earlier failed attempt (Ctrl+A, Backspace)
             SendCtrlA();
-            Thread.Sleep(60);
-            SendVirtualKey(Win32.VK_BACK);
             Thread.Sleep(80);
+            SendVirtualKey(Win32.VK_BACK);
+            Thread.Sleep(100);
 
             // 4. Send digits as native VK_0..VK_9 (reliable for Windows Hello XAML PIN) or Unicode for other chars
             foreach (char ch in pin)
             {
                 if (ch >= '0' && ch <= '9') SendVirtualKey((ushort)ch);
                 else SendUnicodeChar(ch);
-                Thread.Sleep(45);
+                Thread.Sleep(70);
             }
 
             // 5. Windows Hello PIN auto-submits; only send Enter if LogonUI is still open
-            Thread.Sleep(1100);
+            Thread.Sleep(1400);
             if (IsLogonUiRunning(sessionId)) SendVirtualKey(Win32.VK_RETURN);
             return 0;
+        }
+
+        private static void SendMouseClick()
+        {
+            var inputs = new Win32.INPUT[2];
+            inputs[0].type = Win32.INPUT_MOUSE;
+            inputs[0].U.mi.dwFlags = Win32.MOUSEEVENTF_LEFTDOWN;
+            inputs[1].type = Win32.INPUT_MOUSE;
+            inputs[1].U.mi.dwFlags = Win32.MOUSEEVENTF_LEFTUP;
+            Win32.SendInput(2, inputs, Marshal.SizeOf(typeof(Win32.INPUT)));
         }
 
         private static void SendMouseNudge()
