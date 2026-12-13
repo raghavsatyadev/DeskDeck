@@ -1,0 +1,74 @@
+name: Release
+
+# On a version tag (v*) or manual dispatch: builds DeskHelper.exe and a portable
+# Windows package, then opens a draft GitHub release with SHA256SUMS.txt.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify JS syntax
+        shell: pwsh
+        run: |
+          node --check server.js
+          Get-ChildItem lib, public, scripts -Filter *.js | ForEach-Object { node --check $_.FullName }
+
+      - name: Build DeskHelper.exe
+        shell: pwsh
+        run: .\scripts\build-helper.ps1
+
+      - name: Package release assets
+        shell: pwsh
+        run: |
+          $ver = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0-dev' }
+          New-Item -ItemType Directory -Path out, stage -Force | Out-Null
+
+          Copy-Item "win\DeskHelper.exe" "out\DeskHelper-$ver-x64.exe"
+
+          foreach ($item in @('server.js', 'package.json', 'README.md', 'config.example.json', 'config.schema.json', 'auth.example.json', 'lib', 'public', 'scripts')) {
+            Copy-Item $item "stage\$item" -Recurse
+          }
+          New-Item -ItemType Directory -Path "stage\win" -Force | Out-Null
+          Copy-Item "win\DeskHelper.exe" "stage\win\DeskHelper.exe"
+
+          Compress-Archive -Path "stage\*" -DestinationPath "out\DeskDeck-$ver-windows-x64.zip"
+
+          $hashes = Get-ChildItem out -File | Sort-Object Name | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($_.Name)"
+          }
+          Set-Content -Path "out\SHA256SUMS.txt" -Value $hashes -Encoding UTF8
+          Get-ChildItem out | Format-Table Name, Length -AutoSize
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: deskdeck-windows
+          path: out/*
+
+      - name: Draft GitHub release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$env:GITHUB_REF_NAME" out/* `
+            --draft `
+            --generate-notes `
+            --title "DeskDeck $env:GITHUB_REF_NAME" `
+            -R "$env:GITHUB_REPOSITORY"
