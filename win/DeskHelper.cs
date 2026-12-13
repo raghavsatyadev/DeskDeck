@@ -26,6 +26,7 @@ namespace DeskHelper
                     case "status": return RunStatus();
                     case "unlock": return RunUnlockDispatcher();
                     case "unlock-worker": return RunUnlockWorker();
+                    case "lock-worker": return Win32.LockWorkStation() ? 0 : 1;
                     case "launch": return RunLaunch(args.Skip(1).ToArray());
                     case "power": return RunPower(args.Length > 1 ? args[1] : "");
                     default:
@@ -346,7 +347,7 @@ namespace DeskHelper
             switch (action.ToLowerInvariant())
             {
                 case "lock":
-                    SpawnInUserSession(Path.Combine(Environment.SystemDirectory, "rundll32.exe"), new[] { "user32.dll,LockWorkStation" }, null, false);
+                    SpawnInUserSession(Process.GetCurrentProcess().MainModule.FileName, new[] { "lock-worker" }, null, false);
                     return 0;
                 case "sleep":
                     EnableShutdownPrivilege();
