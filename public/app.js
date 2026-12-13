@@ -1,6 +1,7 @@
 import { CATEGORY_LABELS, CATEGORY_SHAPES, ICONS } from '/icons.js';
 import { createLauncherController } from '/launcher.js';
 import { createPowerController } from '/power.js';
+import { runThemeReveal } from '/theme-reveal.js';
 import { isWebAuthnSupported, loginWithPasskey } from '/webauthn.js';
 
 const state = {
@@ -76,10 +77,19 @@ function applySavedTheme() {
 
 function toggleTheme() {
   const next = getEffectiveTheme() === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  localStorage.setItem('deskdeck_theme', next);
-  syncThemeChrome();
   haptic(10);
+  runThemeReveal(
+    $('theme-btn'),
+    (deferMeta) => {
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem('deskdeck_theme', next);
+      $('theme-icon-sun').hidden = next !== 'dark';
+      $('theme-icon-moon').hidden = next === 'dark';
+      $('theme-btn').setAttribute('aria-label', next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+      if (!deferMeta) syncThemeChrome();
+    },
+    syncThemeChrome
+  );
 }
 
 function escapeHtml(str) {
