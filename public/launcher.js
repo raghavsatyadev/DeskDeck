@@ -23,7 +23,9 @@ export function createLauncherController({
     if (!app) return;
     activeSheetAppId = appId;
     haptic(18);
-    $('app-sheet-icon').innerHTML = buildIconBoxHtml(app, true);
+    const iconEl = $('app-sheet-icon');
+    iconEl.classList.toggle('has-logo', !state.failedIcons.has(app.id));
+    iconEl.innerHTML = buildIconBoxHtml(app, true);
     $('app-sheet-title').textContent = app.name;
     $('app-sheet-status').textContent = app.running ? 'Running on PC' : 'Idle';
     $('app-sheet-kill-btn').hidden = !app.running;

@@ -344,7 +344,7 @@ async function main() {
         }
         res.writeHead(200, {
           'Content-Type': 'image/png',
-          'Cache-Control': 'private, max-age=3600',
+          'Cache-Control': 'no-cache',
           'X-Content-Type-Options': 'nosniff',
         });
         fs.createReadStream(iconPath).pipe(res);
