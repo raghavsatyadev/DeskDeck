@@ -20,3 +20,12 @@ GEMINI.md
 node_modules/
 .DS_Store
 Thumbs.db
+# >>> agent-workflow project kit (scripts/link-project.sh) >>>
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
+/.agents/
+/.claude/
+/.gemini/
+/tmp/
+# <<< agent-workflow project kit <<<
