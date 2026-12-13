@@ -37,7 +37,10 @@ Help me install and configure DeskDeck on this Windows PC: https://github.com/ra
 Requires **Node.js 20+** on Windows. Replace `yourid` and `yourpassword` with your own login, then run in PowerShell:
 
 ```powershell
-git clone https://github.com/raghavsatyadev/DeskDeck.git; cd DeskDeck; npm run set-auth -- yourid yourpassword; npm start
+git clone https://github.com/raghavsatyadev/DeskDeck.git
+cd DeskDeck
+npm run set-auth -- yourid yourpassword
+npm start
 ```
 
 DeskDeck auto-detects your Windows Wi-Fi adapter, binds only to that Wi-Fi IPv4 address, and prints the exact phone URL (for example `http://192.168.1.50:8420`). Open that URL in your phone browser on the same Wi-Fi and tap **Add to Home Screen** to use it like an app.
