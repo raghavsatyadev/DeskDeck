@@ -168,71 +168,100 @@ namespace DeskHelper
             if (string.IsNullOrEmpty(pin)) return 1;
             uint sessionId = (uint)Process.GetCurrentProcess().SessionId;
 
-            // 1. Wake monitor from DPMS standby
-            SendMouseNudge();
-            Thread.Sleep(450);
-
-            // 2. Reliably dismiss Windows 11 LockApp curtain (click + Space) and wait for slide-up animation
-            SendMouseClick();
-            Thread.Sleep(250);
-            SendVirtualKey(Win32.VK_SPACE);
-            Thread.Sleep(1400);
-
-            // 3. Clear any stale digits from an earlier failed attempt (Ctrl+A, Backspace)
-            SendCtrlA();
-            Thread.Sleep(80);
-            SendVirtualKey(Win32.VK_BACK);
-            Thread.Sleep(100);
-
-            // 4. Send digits as native VK_0..VK_9 (reliable for Windows Hello XAML PIN) or Unicode for other chars
-            foreach (char ch in pin)
+            IntPtr inputDesk = Win32.OpenInputDesktop(0, false, 0x01FF);
+            if (inputDesk != IntPtr.Zero)
             {
-                if (ch >= '0' && ch <= '9') SendVirtualKey((ushort)ch);
-                else SendUnicodeChar(ch);
-                Thread.Sleep(70);
+                Win32.SetThreadDesktop(inputDesk);
             }
 
-            // 5. Windows Hello PIN auto-submits; only send Enter if LogonUI is still open
-            Thread.Sleep(1400);
-            if (IsLogonUiRunning(sessionId)) SendVirtualKey(Win32.VK_RETURN);
-            return 0;
+            try
+            {
+                // 1. Wake monitor & move cursor to center of screen
+                SendMouseCenterMove();
+                Thread.Sleep(450);
+
+                // 2. Click center of screen + press Space to dismiss Windows 11 LockApp curtain
+                SendMouseCenterClick();
+                Thread.Sleep(250);
+                SendVirtualKey(Win32.VK_SPACE);
+                Thread.Sleep(1500);
+
+                // 3. Re-attach in case input desktop switched after curtain dismissal
+                IntPtr postDesk = Win32.OpenInputDesktop(0, false, 0x01FF);
+                if (postDesk != IntPtr.Zero)
+                {
+                    Win32.SetThreadDesktop(postDesk);
+                    if (inputDesk != IntPtr.Zero) Win32.CloseDesktop(inputDesk);
+                    inputDesk = postDesk;
+                }
+
+                // 4. Clear any stale digits (Ctrl+A, Backspace)
+                SendCtrlA();
+                Thread.Sleep(80);
+                SendVirtualKey(Win32.VK_BACK);
+                Thread.Sleep(120);
+
+                // 5. Send digits as native VK_0..VK_9 with hardware scan codes
+                foreach (char ch in pin)
+                {
+                    if (ch >= '0' && ch <= '9') SendVirtualKey((ushort)ch);
+                    else SendUnicodeChar(ch);
+                    Thread.Sleep(75);
+                }
+
+                // 6. Windows Hello PIN auto-submits; only send Enter if LogonUI is still open
+                Thread.Sleep(1400);
+                if (IsLogonUiRunning(sessionId)) SendVirtualKey(Win32.VK_RETURN);
+                return 0;
+            }
+            finally
+            {
+                if (inputDesk != IntPtr.Zero) Win32.CloseDesktop(inputDesk);
+            }
         }
 
-        private static void SendMouseClick()
-        {
-            var inputs = new Win32.INPUT[2];
-            inputs[0].type = Win32.INPUT_MOUSE;
-            inputs[0].U.mi.dwFlags = Win32.MOUSEEVENTF_LEFTDOWN;
-            inputs[1].type = Win32.INPUT_MOUSE;
-            inputs[1].U.mi.dwFlags = Win32.MOUSEEVENTF_LEFTUP;
-            Win32.SendInput(2, inputs, Marshal.SizeOf(typeof(Win32.INPUT)));
-        }
-
-        private static void SendMouseNudge()
+        private static void SendMouseCenterMove()
         {
             var inputs = new Win32.INPUT[1];
             inputs[0].type = Win32.INPUT_MOUSE;
-            inputs[0].U.mi.dx = 1;
-            inputs[0].U.mi.dy = 0;
-            inputs[0].U.mi.dwFlags = Win32.MOUSEEVENTF_MOVE;
+            inputs[0].U.mi.dx = 32768;
+            inputs[0].U.mi.dy = 32768;
+            inputs[0].U.mi.dwFlags = Win32.MOUSEEVENTF_MOVE | Win32.MOUSEEVENTF_ABSOLUTE;
             Win32.SendInput(1, inputs, Marshal.SizeOf(typeof(Win32.INPUT)));
+        }
+
+        private static void SendMouseCenterClick()
+        {
+            var inputs = new Win32.INPUT[2];
+            inputs[0].type = Win32.INPUT_MOUSE;
+            inputs[0].U.mi.dx = 32768;
+            inputs[0].U.mi.dy = 32768;
+            inputs[0].U.mi.dwFlags = Win32.MOUSEEVENTF_MOVE | Win32.MOUSEEVENTF_ABSOLUTE | Win32.MOUSEEVENTF_LEFTDOWN;
+            inputs[1].type = Win32.INPUT_MOUSE;
+            inputs[1].U.mi.dx = 32768;
+            inputs[1].U.mi.dy = 32768;
+            inputs[1].U.mi.dwFlags = Win32.MOUSEEVENTF_MOVE | Win32.MOUSEEVENTF_ABSOLUTE | Win32.MOUSEEVENTF_LEFTUP;
+            Win32.SendInput(2, inputs, Marshal.SizeOf(typeof(Win32.INPUT)));
         }
 
         private static void SendCtrlA()
         {
+            ushort scCtrl = (ushort)Win32.MapVirtualKey(Win32.VK_CONTROL, 0);
+            ushort scA = (ushort)Win32.MapVirtualKey(Win32.VK_A, 0);
             var inputs = new Win32.INPUT[4];
-            inputs[0].type = Win32.INPUT_KEYBOARD; inputs[0].U.ki.wVk = Win32.VK_CONTROL;
-            inputs[1].type = Win32.INPUT_KEYBOARD; inputs[1].U.ki.wVk = Win32.VK_A;
-            inputs[2].type = Win32.INPUT_KEYBOARD; inputs[2].U.ki.wVk = Win32.VK_A; inputs[2].U.ki.dwFlags = Win32.KEYEVENTF_KEYUP;
-            inputs[3].type = Win32.INPUT_KEYBOARD; inputs[3].U.ki.wVk = Win32.VK_CONTROL; inputs[3].U.ki.dwFlags = Win32.KEYEVENTF_KEYUP;
+            inputs[0].type = Win32.INPUT_KEYBOARD; inputs[0].U.ki.wVk = Win32.VK_CONTROL; inputs[0].U.ki.wScan = scCtrl;
+            inputs[1].type = Win32.INPUT_KEYBOARD; inputs[1].U.ki.wVk = Win32.VK_A; inputs[1].U.ki.wScan = scA;
+            inputs[2].type = Win32.INPUT_KEYBOARD; inputs[2].U.ki.wVk = Win32.VK_A; inputs[2].U.ki.wScan = scA; inputs[2].U.ki.dwFlags = Win32.KEYEVENTF_KEYUP;
+            inputs[3].type = Win32.INPUT_KEYBOARD; inputs[3].U.ki.wVk = Win32.VK_CONTROL; inputs[3].U.ki.wScan = scCtrl; inputs[3].U.ki.dwFlags = Win32.KEYEVENTF_KEYUP;
             Win32.SendInput(4, inputs, Marshal.SizeOf(typeof(Win32.INPUT)));
         }
 
         private static void SendVirtualKey(ushort vk)
         {
+            ushort sc = (ushort)Win32.MapVirtualKey(vk, 0);
             var inputs = new Win32.INPUT[2];
-            inputs[0].type = Win32.INPUT_KEYBOARD; inputs[0].U.ki.wVk = vk;
-            inputs[1].type = Win32.INPUT_KEYBOARD; inputs[1].U.ki.wVk = vk; inputs[1].U.ki.dwFlags = Win32.KEYEVENTF_KEYUP;
+            inputs[0].type = Win32.INPUT_KEYBOARD; inputs[0].U.ki.wVk = vk; inputs[0].U.ki.wScan = sc;
+            inputs[1].type = Win32.INPUT_KEYBOARD; inputs[1].U.ki.wVk = vk; inputs[1].U.ki.wScan = sc; inputs[1].U.ki.dwFlags = Win32.KEYEVENTF_KEYUP;
             Win32.SendInput(2, inputs, Marshal.SizeOf(typeof(Win32.INPUT)));
         }
 
@@ -243,7 +272,6 @@ namespace DeskHelper
             inputs[1].type = Win32.INPUT_KEYBOARD; inputs[1].U.ki.wScan = ch; inputs[1].U.ki.dwFlags = Win32.KEYEVENTF_UNICODE | Win32.KEYEVENTF_KEYUP;
             Win32.SendInput(2, inputs, Marshal.SizeOf(typeof(Win32.INPUT)));
         }
-
         private static string ExpandForUser(IntPtr userToken, string input)
         {
             if (string.IsNullOrEmpty(input) || !input.Contains("%")) return input;
