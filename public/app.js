@@ -1,4 +1,5 @@
 import { CATEGORY_LABELS, CATEGORY_SHAPES, ICONS } from '/icons.js';
+import { createLauncherController } from '/launcher.js';
 import { createPowerController } from '/power.js';
 import { isWebAuthnSupported, loginWithPasskey } from '/webauthn.js';
 
@@ -6,6 +7,8 @@ const state = {
   authenticated: false,
   apps: [],
   busyIds: new Set(),
+  failedIcons: new Set(),
+  reordering: false,
   activeFilter: 'all',
   pollIntervalMs: 4000,
   pollTimer: null,
@@ -99,6 +102,17 @@ function shapeBadgeHtml(category, iconKey) {
   `;
 }
 
+function buildIconBoxHtml(app, innerOnly = false) {
+  const safeId = escapeHtml(app.id);
+  const hasRealLogo = !state.failedIcons.has(app.id);
+  const imgHtml = hasRealLogo
+    ? `<img class="app-logo-img" src="/api/apps/${encodeURIComponent(app.id)}/icon" alt="" loading="lazy" data-icon-id="${safeId}" />`
+    : '';
+  const inner = `${imgHtml}${shapeBadgeHtml(app.category, app.icon)}<span class="live-dot" aria-hidden="true"></span>`;
+  if (innerOnly) return inner;
+  return `<div class="tile-icon-box${hasRealLogo ? ' has-logo' : ''}">${inner}</div>`;
+}
+
 function renderHero() {
   const total = state.apps.length;
   const running = state.apps.filter((a) => a.running).length;
@@ -120,6 +134,11 @@ function renderHero() {
 
 function renderFilters() {
   const bar = $('filter-bar');
+  if (state.reordering) {
+    bar.hidden = true;
+    state.lastFilterSig = '';
+    return;
+  }
   const categories = [...new Set(state.apps.map((a) => a.category))];
   if (categories.length <= 1 && state.apps.length <= 4) {
     bar.hidden = true;
@@ -143,9 +162,21 @@ function renderFilters() {
 }
 
 function getFilteredApps() {
-  if (state.activeFilter === 'all') return state.apps;
+  if (state.reordering || state.activeFilter === 'all') return state.apps;
   if (state.activeFilter === 'running') return state.apps.filter((a) => a.running);
   return state.apps.filter((a) => a.category === state.activeFilter);
+}
+
+function attachLogoErrorHandlers(container) {
+  for (const img of container.querySelectorAll('img.app-logo-img')) {
+    img.addEventListener('error', () => {
+      const id = img.dataset.iconId;
+      if (id) state.failedIcons.add(id);
+      const box = img.closest('.tile-icon-box');
+      if (box) box.classList.remove('has-logo');
+      img.remove();
+    }, { once: true });
+  }
 }
 
 function renderGrid() {
@@ -154,6 +185,7 @@ function renderGrid() {
 
   const items = getFilteredApps();
   const sig = JSON.stringify({
+    r: state.reordering,
     f: state.activeFilter,
     b: [...state.busyIds].sort(),
     i: items.map((a) => [a.id, a.name, a.category, a.icon, a.running]),
@@ -162,6 +194,7 @@ function renderGrid() {
   state.lastGridSig = sig;
 
   const grid = $('app-grid');
+  grid.classList.toggle('is-reordering', state.reordering);
   const empty = $('empty-state');
   if (items.length === 0) { grid.innerHTML = ''; empty.hidden = false; return; }
   empty.hidden = true;
@@ -185,10 +218,21 @@ function renderGrid() {
         ? `<button type="button" class="tile-btn tile-btn-close" data-action="close" data-id="${safeId}">Close</button>`
         : `<button type="button" class="tile-btn tile-btn-open" data-action="open" data-id="${safeId}">Open</button>`;
 
+      const reorderControls = `
+        <div class="reorder-controls">
+          <button type="button" class="nudge-btn" data-nudge="-1" data-id="${safeId}" aria-label="Move ${escapeHtml(app.name)} earlier"${index === 0 ? ' disabled' : ''}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <button type="button" class="nudge-btn" data-nudge="1" data-id="${safeId}" aria-label="Move ${escapeHtml(app.name)} later"${index === items.length - 1 ? ' disabled' : ''}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      `;
+
       return `
         <article class="app-tile${runClass}${busyClass}${animClass}"${animStyle} data-app-id="${safeId}">
           <div class="tile-head">
-            ${shapeBadgeHtml(app.category, app.icon)}
+            ${buildIconBoxHtml(app, false)}
             <span class="status-pill"><span class="status-dot"></span>${statusLabel}</span>
           </div>
           <div class="tile-meta">
@@ -196,10 +240,13 @@ function renderGrid() {
             <p class="tile-sub">${escapeHtml(catLabel)}</p>
           </div>
           <div class="tile-actions">${actionBtn}</div>
+          ${reorderControls}
         </article>
       `;
     })
     .join('');
+
+  attachLogoErrorHandlers(grid);
 }
 
 const power = createPowerController({
@@ -208,6 +255,10 @@ const power = createPowerController({
     state.autoBioAttempted = true;
     setAuthenticated(false);
   },
+});
+
+const launcher = createLauncherController({
+  $, state, api, haptic, showToast, renderGrid, triggerAppAction, buildIconBoxHtml,
 });
 
 function showPasswordForm() {
@@ -279,6 +330,7 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo) {
 }
 
 async function refreshApps() {
+  if (state.reordering) return;
   try {
     const data = await api('/api/apps');
     state.apps = data.apps || [];
@@ -295,7 +347,7 @@ async function refreshApps() {
 function startPolling() {
   stopPolling();
   state.pollTimer = setInterval(() => {
-    if (document.visibilityState === 'visible' && state.authenticated && state.busyIds.size === 0) {
+    if (document.visibilityState === 'visible' && state.authenticated && !state.reordering && state.busyIds.size === 0) {
       refreshApps();
     }
   }, state.pollIntervalMs);
@@ -315,9 +367,10 @@ async function triggerAppAction(appId, action) {
 
   try {
     const endpoint = action === 'open' ? 'open' : 'close';
+    const body = action === 'force-close' ? { force: true } : {};
     const res = await api(`/api/apps/${encodeURIComponent(appId)}/${endpoint}`, {
       method: 'POST',
-      body: '{}',
+      body: JSON.stringify(body),
     });
     if (res.app) state.apps = state.apps.map((item) => (item.id === appId ? res.app : item));
     if (action === 'open') showToast(`Opened ${app.name}`);
@@ -362,6 +415,7 @@ function bindEvents() {
   });
 
   power.bind();
+  launcher.bind();
 
   $('refresh-btn').addEventListener('click', () => { haptic(10); refreshApps(); });
   $('theme-btn').addEventListener('click', toggleTheme);
@@ -374,16 +428,10 @@ function bindEvents() {
     renderGrid();
   });
 
-  $('app-grid').addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-action]');
-    if (!btn) return;
-    triggerAppAction(btn.dataset.id, btn.dataset.action);
-  });
-
   window.addEventListener('pageshow', () => { $('login-submit').disabled = false; });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && state.authenticated) refreshApps();
+    if (document.visibilityState === 'visible' && state.authenticated && !state.reordering) refreshApps();
   });
 }
 

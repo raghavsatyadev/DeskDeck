@@ -5,7 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closeApp, getAppStatus, getRunningProcessMap, openApp } from './lib/apps.js';
 import { createAuthManager } from './lib/auth.js';
-import { loadConfig } from './lib/config.js';
+import { loadConfig, reorderApps } from './lib/config.js';
+import { getAppIconPath } from './lib/icons.js';
 import { isClientAllowed, normalizeIp, resolveWifiInterface } from './lib/network.js';
 import { getSystemStatus, runPowerAction, unlockWindowsWithPin } from './lib/system.js';
 import { createWebAuthnManager, isValidRpId } from './lib/webauthn.js';
@@ -319,6 +320,35 @@ async function main() {
           pollIntervalMs: config.server.pollIntervalMs || 4000,
           updatedAt: config.updatedAt,
         });
+      }
+
+      if (pathname === '/api/apps/reorder' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const updated = reorderApps(CONFIG_PATH, body.ids);
+        const processMap = await getRunningProcessMap();
+        return sendJson(res, 200, {
+          ok: true,
+          apps: updated.apps.map((app) => getAppStatus(app, processMap)),
+        });
+      }
+
+      const iconMatch = pathname.match(/^\/api\/apps\/([a-z0-9][a-z0-9-_]{0,47})\/icon$/);
+      if (iconMatch && req.method === 'GET') {
+        const app = config.apps.find((a) => a.id === iconMatch[1]);
+        if (!app) return sendJson(res, 404, { error: 'Unknown app' });
+        const iconPath = await getAppIconPath(app);
+        if (!iconPath) {
+          res.writeHead(404, { 'Cache-Control': 'no-store' });
+          res.end();
+          return;
+        }
+        res.writeHead(200, {
+          'Content-Type': 'image/png',
+          'Cache-Control': 'private, max-age=3600',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        fs.createReadStream(iconPath).pipe(res);
+        return;
       }
 
       if (pathname === '/api/system/status' && req.method === 'GET') {
