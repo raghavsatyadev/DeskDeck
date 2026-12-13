@@ -6,6 +6,8 @@ import { isWebAuthnSupported, loginWithPasskey } from '/webauthn.js';
 
 const state = {
   authenticated: false,
+  username: null,
+  permissions: { unlock: false, powerActions: [] },
   apps: [],
   busyIds: new Set(),
   failedIcons: new Set(),
@@ -277,7 +279,7 @@ async function runBiometricLogin(isAuto = false) {
   try {
     await loginWithPasskey(api);
     const status = await api('/api/auth/status');
-    setAuthenticated(true, status.wifi, status.webauthn);
+    setAuthenticated(true, status.wifi, status.webauthn, status.username, status.permissions);
   } catch (err) {
     showPasswordForm();
     if (!err.cancelled || !isAuto) {
@@ -290,12 +292,24 @@ async function runBiometricLogin(isAuto = false) {
   }
 }
 
-function setAuthenticated(isAuth, wifiInfo, webauthnInfo) {
+function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permissions = null) {
   state.authenticated = isAuth;
+  state.username = isAuth ? username : null;
+  state.permissions = isAuth && permissions
+    ? permissions
+    : { unlock: false, powerActions: [] };
   if (wifiInfo) state.wifiInfo = wifiInfo;
   if (webauthnInfo) state.webauthn = webauthnInfo;
   $('login-view').hidden = isAuth;
   $('deck-view').hidden = !isAuth;
+
+  if (!isAuth) {
+    state.apps = [];
+    state.activeFilter = 'all';
+    state.lastFilterSig = '';
+    state.lastGridSig = '';
+    $('lock-banner').hidden = true;
+  }
 
   if (state.wifiInfo?.address) {
     const label = state.wifiInfo.isHttps
@@ -333,8 +347,10 @@ async function refreshApps() {
     const data = await api('/api/apps');
     state.apps = data.apps || [];
     state.system = data.system || state.system;
+    if (data.permissions) state.permissions = data.permissions;
     state.pollIntervalMs = data.pollIntervalMs || 4000;
-    $('lock-banner').hidden = !state.system.locked;
+    $('lock-banner').hidden = !(state.system.locked && state.permissions.unlock);
+    power.syncSheetState();
     renderGrid();
   } catch (err) {
     if (err.status === 401) { setAuthenticated(false); return; }
@@ -451,7 +467,7 @@ async function init() {
   showQueryErrorIfAny();
   try {
     const status = await api('/api/auth/status');
-    setAuthenticated(Boolean(status.authenticated), status.wifi, status.webauthn);
+    setAuthenticated(Boolean(status.authenticated), status.wifi, status.webauthn, status.username, status.permissions);
   } catch (err) {
     showToast(err.message, true);
   }

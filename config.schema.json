@@ -105,6 +105,55 @@
         },
         "additionalProperties": false
       }
+    },
+    "users": {
+      "type": "object",
+      "description": "Optional per-user app allowlists, custom app ordering, and PC control permissions keyed by login username. When omitted, all authenticated users have full access.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "apps": {
+            "description": "Use '*' for all apps, or an array of allowed app IDs.",
+            "oneOf": [
+              { "const": "*" },
+              {
+                "type": "array",
+                "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-_]{0,47}$" }
+              }
+            ]
+          },
+          "appOrder": {
+            "type": "array",
+            "description": "Per-user custom display order of app IDs (updated automatically when the user reorders tiles).",
+            "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-_]{0,47}$" },
+            "default": []
+          },
+          "permissions": {
+            "type": "object",
+            "description": "PC control permissions for this user.",
+            "properties": {
+              "power": {
+                "description": "true for all power actions (lock, sleep, restart, shutdown), false for none, or an array of allowed actions.",
+                "oneOf": [
+                  { "type": "boolean" },
+                  {
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["lock", "sleep", "restart", "shutdown"] }
+                  }
+                ],
+                "default": false
+              },
+              "unlock": {
+                "type": "boolean",
+                "description": "Whether this user can unlock/sign in to Windows with a PIN from DeskDeck.",
+                "default": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
     }
   },
   "additionalProperties": false

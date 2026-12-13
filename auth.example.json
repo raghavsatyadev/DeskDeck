@@ -1,6 +1,15 @@
 {
-  "username": "admin",
-  "salt": "replace-by-running-npm-run-set-auth",
-  "passwordHash": "replace-by-running-npm-run-set-auth",
-  "sessionSecret": "replace-by-running-npm-run-set-auth"
+  "sessionSecret": "replace-by-running-npm-run-set-auth",
+  "users": [
+    {
+      "username": "raghav",
+      "salt": "replace-by-running-npm-run-set-auth",
+      "passwordHash": "replace-by-running-npm-run-set-auth"
+    },
+    {
+      "username": "home",
+      "salt": "replace-by-running-npm-run-set-auth",
+      "passwordHash": "replace-by-running-npm-run-set-auth"
+    }
+  ]
 }

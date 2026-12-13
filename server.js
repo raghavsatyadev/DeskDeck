@@ -5,101 +5,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closeApp, getAppStatus, getRunningProcessMap, openApp } from './lib/apps.js';
 import { createAuthManager } from './lib/auth.js';
-import { loadConfig, reorderApps } from './lib/config.js';
+import { getUserAccess, loadConfig, reorderApps } from './lib/config.js';
+import { readJsonBody, readRawBody, rejectIfCrossOriginPost, sendJson, serveStatic } from './lib/http-utils.js';
 import { getAppIconPath } from './lib/icons.js';
 import { isClientAllowed, normalizeIp, resolveWifiInterface } from './lib/network.js';
 import { getSystemStatus, runPowerAction, unlockWindowsWithPin } from './lib/system.js';
 import { createWebAuthnManager, isValidRpId } from './lib/webauthn.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CONFIG_PATH = path.join(__dirname, 'config.json');
-const AUTH_PATH = path.join(__dirname, 'auth.json');
-const PASSKEYS_PATH = path.join(__dirname, 'passkeys.json');
+const CONFIG_PATH = process.env.DESKDECK_CONFIG_PATH || path.join(__dirname, 'config.json');
+const AUTH_PATH = process.env.DESKDECK_AUTH_PATH || path.join(__dirname, 'auth.json');
+const PASSKEYS_PATH = process.env.DESKDECK_PASSKEYS_PATH || path.join(__dirname, 'passkeys.json');
 const CERTS_DIR = path.join(__dirname, 'certs');
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const MAX_BODY_BYTES = 16 * 1024;
-
-const MIME_TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.ico': 'image/x-icon',
-};
-
-function sendJson(res, statusCode, payload, extraHeaders = {}) {
-  const body = JSON.stringify(payload);
-  res.writeHead(statusCode, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-    'Referrer-Policy': 'same-origin',
-    ...extraHeaders,
-  });
-  res.end(body);
-}
-
-function readRawBody(req) {
-  return new Promise((resolve, reject) => {
-    let total = 0;
-    const chunks = [];
-    req.on('data', (chunk) => {
-      total += chunk.length;
-      if (total > MAX_BODY_BYTES) {
-        reject(new Error('Request body too large'));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    req.on('error', reject);
-  });
-}
-
-async function readJsonBody(req) {
-  const raw = await readRawBody(req);
-  if (!raw) return {};
-  try {
-    return JSON.parse(raw);
-  } catch {
-    throw new Error('Invalid JSON body');
-  }
-}
-
-function serveStatic(req, res, pathname) {
-  const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-  const fullPath = path.resolve(PUBLIC_DIR, relPath);
-  if (!fullPath.startsWith(PUBLIC_DIR + path.sep) && fullPath !== PUBLIC_DIR) {
-    res.writeHead(403);
-    res.end('Forbidden');
-    return;
-  }
-
-  fs.stat(fullPath, (err, stat) => {
-    if (err || !stat.isFile()) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Not Found');
-      return;
-    }
-    const ext = path.extname(fullPath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    res.writeHead(200, {
-      'Content-Type': contentType,
-      'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
-      'Pragma': 'no-cache',
-      'Expires': '0',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'Referrer-Policy': 'same-origin',
-    });
-    if (req.method === 'HEAD') { res.end(); return; }
-    fs.createReadStream(fullPath).pipe(res);
-  });
-}
 
 async function waitForWifi(serverConfig) {
   const retryDelayMs = 3000;
@@ -150,49 +68,8 @@ async function main() {
     const pathname = url.pathname;
     const expectedOrigin = url.origin;
 
-    const rejectPost = (code, message) => {
-      if (pathname === '/login') {
-        res.writeHead(303, { Location: `/?error=${encodeURIComponent(message)}`, 'Cache-Control': 'no-store' });
-        res.end();
-        return;
-      }
-      return sendJson(res, code, { error: message });
-    };
-
-    const normOrigin = (val) => {
-      if (!val || val === 'null') return null;
-      try { return new URL(val).origin; } catch { return '__invalid__'; }
-    };
-
-    // CSRF protection: enforce same-origin (blocks cross-site AND other *.nip.io hosts)
-    if (req.method === 'POST') {
-      const secFetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
-      if (secFetchSite && secFetchSite !== 'same-origin') {
-        return rejectPost(403, 'Cross-origin POST rejected.');
-      }
-      const rawOrigin = req.headers.origin;
-      const parsedOrigin = normOrigin(rawOrigin);
-      const parsedReferer = normOrigin(req.headers.referer);
-      const isApi = pathname.startsWith('/api/');
-
-      if (parsedOrigin && parsedOrigin !== expectedOrigin) {
-        return rejectPost(403, 'Cross-origin POST rejected.');
-      }
-      if (!parsedOrigin) {
-        const trustedSameOrigin =
-          secFetchSite === 'same-origin' ||
-          parsedReferer === expectedOrigin ||
-          (isApi && rawOrigin === undefined && !secFetchSite);
-        if (!trustedSameOrigin) {
-          return rejectPost(403, 'Cross-origin POST rejected.');
-        }
-      }
-      if (isApi) {
-        const ct = String(req.headers['content-type'] || '').toLowerCase();
-        if (!ct.startsWith('application/json')) {
-          return sendJson(res, 415, { error: 'Content-Type must be application/json.' });
-        }
-      }
+    if (rejectIfCrossOriginPost(req, res, pathname, expectedOrigin)) {
+      return;
     }
 
     if (pathname === '/deskdeck-ca.crt' && req.method === 'GET') {
@@ -239,7 +116,7 @@ async function main() {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         return sendJson(res, 405, { error: 'Method not allowed' });
       }
-      return serveStatic(req, res, pathname);
+      return serveStatic(PUBLIC_DIR, req, res, pathname);
     }
 
     try {
@@ -248,9 +125,12 @@ async function main() {
       if (pathname === '/api/auth/status' && req.method === 'GET') {
         const session = auth.getSession(req);
         const canUseWebAuthn = isHttps && isValidRpId(rpId);
+        const defaultUser = auth.getDefaultUsername();
+        const access = session ? getUserAccess(config, session.username) : null;
         return sendJson(res, 200, {
           authenticated: Boolean(session),
           username: session?.username || null,
+          permissions: access ? access.permissions : null,
           wifi: {
             interface: wifi.name,
             address: wifi.address,
@@ -260,9 +140,15 @@ async function main() {
           },
           webauthn: {
             available: canUseWebAuthn,
-            hasPasskeys: canUseWebAuthn && webauthn.hasPasskeys(rpId),
+            hasPasskeys: canUseWebAuthn && (
+              session
+                ? webauthn.hasPasskeys(rpId, session.username, defaultUser)
+                : webauthn.hasPasskeys(rpId)
+            ),
             rpId: canUseWebAuthn ? rpId : null,
-            credentialIds: session && canUseWebAuthn ? webauthn.getCredentialIds(rpId) : [],
+            credentialIds: session && canUseWebAuthn
+              ? webauthn.getCredentialIds(rpId, session.username, defaultUser)
+              : [],
           },
         });
       }
@@ -279,9 +165,17 @@ async function main() {
           return sendJson(res, 400, { error: 'Biometric login requires HTTPS with a domain name.' });
         }
         const body = await readJsonBody(req);
-        webauthn.verifyLogin({ rpId, origin: expectedOrigin, body });
-        const cookie = auth.issueSessionCookie(isHttps);
-        return sendJson(res, 200, { ok: true, username: auth.username }, { 'Set-Cookie': cookie });
+        const result = webauthn.verifyLogin({
+          rpId,
+          origin: expectedOrigin,
+          body,
+          defaultUsername: auth.getDefaultUsername(),
+        });
+        if (!result.username || !auth.hasUser(result.username)) {
+          return sendJson(res, 401, { error: 'Passkey account no longer exists.' });
+        }
+        const cookie = auth.issueSessionCookie(result.username, isHttps);
+        return sendJson(res, 200, { ok: true, username: result.username }, { 'Set-Cookie': cookie });
       }
 
       if (pathname === '/api/login' && req.method === 'POST') {
@@ -307,16 +201,18 @@ async function main() {
       if (!session) {
         return sendJson(res, 401, { error: 'Authentication required' });
       }
+      const access = getUserAccess(config, session.username);
 
       if (pathname === '/api/apps' && req.method === 'GET') {
         const [processMap, system] = await Promise.all([
           getRunningProcessMap(),
           getSystemStatus(),
         ]);
-        const apps = config.apps.map((app) => getAppStatus(app, processMap));
+        const apps = access.apps.map((app) => getAppStatus(app, processMap));
         return sendJson(res, 200, {
           apps,
           system,
+          permissions: access.permissions,
           pollIntervalMs: config.server.pollIntervalMs || 4000,
           updatedAt: config.updatedAt,
         });
@@ -324,17 +220,18 @@ async function main() {
 
       if (pathname === '/api/apps/reorder' && req.method === 'POST') {
         const body = await readJsonBody(req);
-        const updated = reorderApps(CONFIG_PATH, body.ids);
+        const updated = reorderApps(CONFIG_PATH, body.ids, session.username);
+        const updatedAccess = getUserAccess(updated, session.username);
         const processMap = await getRunningProcessMap();
         return sendJson(res, 200, {
           ok: true,
-          apps: updated.apps.map((app) => getAppStatus(app, processMap)),
+          apps: updatedAccess.apps.map((app) => getAppStatus(app, processMap)),
         });
       }
 
       const iconMatch = pathname.match(/^\/api\/apps\/([a-z0-9][a-z0-9-_]{0,47})\/icon$/);
       if (iconMatch && req.method === 'GET') {
-        const app = config.apps.find((a) => a.id === iconMatch[1]);
+        const app = access.apps.find((a) => a.id === iconMatch[1]);
         if (!app) return sendJson(res, 404, { error: 'Unknown app' });
         const iconPath = await getAppIconPath(app);
         if (!iconPath) {
@@ -358,11 +255,18 @@ async function main() {
 
       if (pathname === '/api/system/power' && req.method === 'POST') {
         const body = await readJsonBody(req);
-        const result = await runPowerAction(String(body.action || ''));
+        const action = String(body.action || '');
+        if (!access.permissions.powerActions.includes(action)) {
+          return sendJson(res, 403, { error: 'You do not have permission for this PC control action.' });
+        }
+        const result = await runPowerAction(action);
         return sendJson(res, 200, result);
       }
 
       if (pathname === '/api/system/unlock' && req.method === 'POST') {
+        if (!access.permissions.unlock) {
+          return sendJson(res, 403, { error: 'You do not have permission to unlock Windows.' });
+        }
         const body = await readJsonBody(req);
         const system = await unlockWindowsWithPin(body.pin);
         return sendJson(res, 200, { ok: true, system });
@@ -372,11 +276,11 @@ async function main() {
         if (!isHttps || !isValidRpId(rpId)) {
           return sendJson(res, 400, { error: `Open DeskDeck via https://${httpsDomain}:${httpsPort} to enroll Face/Fingerprint.` });
         }
-        return sendJson(res, 200, webauthn.createRegisterOptions(rpId, session.username));
+        return sendJson(res, 200, webauthn.createRegisterOptions(rpId, session.username, auth.getDefaultUsername()));
       }
 
       if (pathname === '/api/webauthn/clear' && req.method === 'POST') {
-        return sendJson(res, 200, webauthn.clearPasskeys(rpId));
+        return sendJson(res, 200, webauthn.clearPasskeys(rpId, session.username, auth.getDefaultUsername()));
       }
 
       if (pathname === '/api/webauthn/register/verify' && req.method === 'POST') {
@@ -384,15 +288,24 @@ async function main() {
           return sendJson(res, 400, { error: 'Biometric enrollment requires HTTPS.' });
         }
         const body = await readJsonBody(req);
-        const result = webauthn.verifyRegister({ rpId, origin: expectedOrigin, body });
+        const result = webauthn.verifyRegister({
+          rpId,
+          origin: expectedOrigin,
+          body,
+          username: session.username,
+        });
         return sendJson(res, 200, result);
       }
 
       const actionMatch = pathname.match(/^\/api\/apps\/([a-z0-9][a-z0-9-_]{0,47})\/(open|close)$/);
       if (actionMatch && req.method === 'POST') {
         const [, appId, action] = actionMatch;
-        const app = config.apps.find((a) => a.id === appId);
+        const app = access.apps.find((a) => a.id === appId);
         if (!app) {
+          const existsInCatalog = config.apps.some((a) => a.id === appId);
+          if (existsInCatalog) {
+            return sendJson(res, 403, { error: `You do not have permission to control "${appId}".` });
+          }
           return sendJson(res, 404, { error: `Unknown app "${appId}"` });
         }
 
@@ -428,7 +341,7 @@ async function main() {
       console.log(`  Local URL : http://127.0.0.1:${port}`);
     }
     console.log(`  Apps      : ${initialConfig.apps.length} configured (hot-reloads config.json)`);
-    console.log(`  Auth user : ${auth.username}`);
+    console.log(`  Auth users: ${auth.getUsernames().join(', ')}`);
     if (auth.generatedCredentials) {
       console.log('');
       console.log('  [First run] Generated credentials saved to auth.json:');

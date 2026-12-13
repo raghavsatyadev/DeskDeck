@@ -44,5 +44,23 @@
       "args": [],
       "processNames": ["CalculatorApp.exe", "Calculator.exe"]
     }
-  ]
+  ],
+  "users": {
+    "raghav": {
+      "apps": "*",
+      "appOrder": [],
+      "permissions": {
+        "power": true,
+        "unlock": true
+      }
+    },
+    "home": {
+      "apps": ["notepad", "calculator"],
+      "appOrder": ["notepad", "calculator"],
+      "permissions": {
+        "power": false,
+        "unlock": false
+      }
+    }
+  }
 }

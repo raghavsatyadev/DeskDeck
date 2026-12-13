@@ -84,7 +84,33 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
   }
 
   function syncSheetState() {
-    $('sheet-unlock-btn').classList.toggle('power-btn-primary', Boolean(state.system.locked));
+    const perms = state.permissions || { unlock: false, powerActions: [] };
+    const allowedPower = new Set(perms.powerActions || []);
+    const canUnlock = Boolean(perms.unlock);
+    const hasAnyPcControls = canUnlock || allowedPower.size > 0;
+
+    const unlockBtn = $('sheet-unlock-btn');
+    unlockBtn.hidden = !canUnlock;
+    unlockBtn.classList.toggle('power-btn-primary', canUnlock && Boolean(state.system.locked));
+
+    const pcGrid = $('pc-controls-grid');
+    if (pcGrid) {
+      for (const action of ['lock', 'sleep', 'restart', 'shutdown']) {
+        const actionBtn = pcGrid.querySelector(`button[data-power="${action}"]`);
+        if (actionBtn) actionBtn.hidden = !allowedPower.has(action);
+      }
+      pcGrid.hidden = !hasAnyPcControls;
+    }
+
+    const titleEl = $('power-sheet-title');
+    if (titleEl) titleEl.textContent = hasAnyPcControls ? 'PC Controls' : 'Account';
+
+    const sessionLabel = $('session-section-label');
+    if (sessionLabel) {
+      sessionLabel.textContent = state.username
+        ? `Signed in as ${state.username}`
+        : 'DeskDeck session';
+    }
 
     const btn = $('enroll-bio-btn');
     const label = $('enroll-bio-label');
@@ -105,7 +131,7 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
         ? 'Enable Face / Fingerprint on this device'
         : 'Enable Face / Fingerprint';
       btn.classList.remove('power-btn-enabled');
-      btn.classList.toggle('power-btn-primary', !state.system.locked);
+      btn.classList.toggle('power-btn-primary', !(canUnlock && state.system.locked));
       btn.disabled = false;
     }
 
@@ -244,7 +270,7 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
         closeAllSheets();
         if (res.system) {
           state.system = res.system;
-          $('lock-banner').hidden = !state.system.locked;
+          $('lock-banner').hidden = !(state.system.locked && state.permissions.unlock);
         }
         showToast(res.system?.locked ? 'PIN sent — still locked (check PIN)' : 'Windows unlocked');
       } catch (err) {

@@ -81,3 +81,44 @@ npm run apps -- add --id vscode --name "VS Code" --launch "%LOCALAPPDATA%\Progra
 # Remove an app
 npm run apps -- remove vscode
 ```
+
+## Multiple users & permissions
+
+Each user gets their own password (in `auth.json`), their own allowed app list and tile order, and their own PC control permissions (in `config.json`). Both files hot-reload automatically.
+
+1. Add or update user passwords:
+
+   ```powershell
+   npm run set-auth -- raghav yourpassword
+   npm run set-auth -- home homepassword
+   npm run set-auth -- --list
+   npm run set-auth -- --remove home
+   ```
+
+2. Configure per-user app access and PC controls under `"users"` in `config.json`:
+
+   ```json
+   "users": {
+     "raghav": {
+       "apps": "*",
+       "appOrder": [],
+       "permissions": {
+         "power": true,
+         "unlock": true
+       }
+     },
+     "home": {
+       "apps": ["plex", "jellyfin"],
+       "appOrder": ["plex", "jellyfin"],
+       "permissions": {
+         "power": false,
+         "unlock": false
+       }
+     }
+   }
+   ```
+
+   - `apps`: `"*"` for all apps, or an array of app IDs.
+   - `appOrder`: saved automatically per user when they reorder tiles.
+   - `permissions.power`: `true` (all power controls), `false` (none), or an array subset of `["lock", "sleep", "restart", "shutdown"]`.
+   - `permissions.unlock`: whether the user can unlock/sign in to Windows with a PIN.
