@@ -218,17 +218,6 @@ function renderGrid() {
         ? `<button type="button" class="tile-btn tile-btn-close" data-action="close" data-id="${safeId}">Close</button>`
         : `<button type="button" class="tile-btn tile-btn-open" data-action="open" data-id="${safeId}">Open</button>`;
 
-      const reorderControls = `
-        <div class="reorder-controls">
-          <button type="button" class="nudge-btn" data-nudge="-1" data-id="${safeId}" aria-label="Move ${escapeHtml(app.name)} earlier"${index === 0 ? ' disabled' : ''}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-          </button>
-          <button type="button" class="nudge-btn" data-nudge="1" data-id="${safeId}" aria-label="Move ${escapeHtml(app.name)} later"${index === items.length - 1 ? ' disabled' : ''}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-          </button>
-        </div>
-      `;
-
       return `
         <article class="app-tile${runClass}${busyClass}${animClass}"${animStyle} data-app-id="${safeId}">
           <div class="tile-head">
@@ -240,7 +229,6 @@ function renderGrid() {
             <p class="tile-sub">${escapeHtml(catLabel)}</p>
           </div>
           <div class="tile-actions">${actionBtn}</div>
-          ${reorderControls}
         </article>
       `;
     })

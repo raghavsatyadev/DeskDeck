@@ -6,6 +6,7 @@ export function createLauncherController({
   let longPressTimer = null;
   let longPressFired = false;
   let pointerStart = null;
+  let drag = null;
 
   function isCompactViewport() {
     return window.matchMedia('(max-width: 639px)').matches;
@@ -52,6 +53,7 @@ export function createLauncherController({
   }
 
   function exitReorderMode(restore = false) {
+    cleanupDrag();
     if (restore && originalOrder.length > 0) {
       const byId = new Map(state.apps.map((a) => [a.id, a]));
       state.apps = originalOrder.map((id) => byId.get(id)).filter(Boolean);
@@ -61,19 +63,6 @@ export function createLauncherController({
     $('reorder-bar').hidden = true;
     $('reorder-btn').classList.remove('is-active');
     state.lastGridSig = '';
-    renderGrid();
-  }
-
-  function moveApp(appId, delta) {
-    const idx = state.apps.findIndex((a) => a.id === appId);
-    const targetIdx = idx + delta;
-    if (idx < 0 || targetIdx < 0 || targetIdx >= state.apps.length) return;
-    const copy = [...state.apps];
-    const [item] = copy.splice(idx, 1);
-    copy.splice(targetIdx, 0, item);
-    state.apps = copy;
-    state.lastGridSig = '';
-    haptic(8);
     renderGrid();
   }
 
@@ -94,6 +83,68 @@ export function createLauncherController({
     } finally {
       saveBtn.disabled = false;
     }
+  }
+
+  function startDrag(tile, e) {
+    const rect = tile.getBoundingClientRect();
+    const ghost = tile.cloneNode(true);
+    ghost.classList.add('drag-ghost');
+    ghost.style.width = `${rect.width}px`;
+    ghost.style.height = `${rect.height}px`;
+    ghost.style.left = `${rect.left}px`;
+    ghost.style.top = `${rect.top}px`;
+    document.body.appendChild(ghost);
+
+    tile.classList.add('is-drag-source');
+    try { tile.setPointerCapture(e.pointerId); } catch {}
+    haptic(12);
+
+    drag = {
+      appId: tile.dataset.appId,
+      pointerId: e.pointerId,
+      ghost,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+    };
+  }
+
+  function updateDrag(e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    drag.ghost.style.left = `${e.clientX - drag.offsetX}px`;
+    drag.ghost.style.top = `${e.clientY - drag.offsetY}px`;
+
+    const hit = document.elementFromPoint(e.clientX, e.clientY);
+    const targetTile = hit?.closest?.('.app-tile');
+    if (!targetTile) return;
+    const targetId = targetTile.dataset.appId;
+    if (!targetId || targetId === drag.appId) return;
+
+    const fromIdx = state.apps.findIndex((a) => a.id === drag.appId);
+    const toIdx = state.apps.findIndex((a) => a.id === targetId);
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+
+    // Update state array and live DOM node order without re-rendering innerHTML
+    const copy = [...state.apps];
+    const [moved] = copy.splice(fromIdx, 1);
+    copy.splice(toIdx, 0, moved);
+    state.apps = copy;
+
+    const grid = $('app-grid');
+    const sourceEl = grid.querySelector(`.app-tile[data-app-id="${CSS.escape(drag.appId)}"]`);
+    if (sourceEl && targetTile.parentNode === grid) {
+      if (fromIdx < toIdx) grid.insertBefore(sourceEl, targetTile.nextSibling);
+      else grid.insertBefore(sourceEl, targetTile);
+    }
+    haptic(6);
+  }
+
+  function cleanupDrag() {
+    if (!drag) return;
+    drag.ghost.remove();
+    const grid = $('app-grid');
+    const sourceEl = grid?.querySelector('.app-tile.is-drag-source');
+    if (sourceEl) sourceEl.classList.remove('is-drag-source');
+    drag = null;
   }
 
   function clearLongPress() {
@@ -121,11 +172,18 @@ export function createLauncherController({
 
     const grid = $('app-grid');
 
-    // Long-press on mobile tiles opens Kill / Open action sheet
     grid.addEventListener('pointerdown', (e) => {
-      if (state.reordering) return;
       const tile = e.target.closest('.app-tile');
-      if (!tile || e.target.closest('button')) return;
+      if (!tile) return;
+
+      if (state.reordering) {
+        if (e.button && e.button !== 0) return;
+        e.preventDefault();
+        startDrag(tile, e);
+        return;
+      }
+
+      if (e.target.closest('button')) return;
       longPressFired = false;
       pointerStart = { x: e.clientX, y: e.clientY };
       const appId = tile.dataset.appId;
@@ -137,17 +195,25 @@ export function createLauncherController({
     });
 
     grid.addEventListener('pointermove', (e) => {
+      if (drag) {
+        e.preventDefault();
+        updateDrag(e);
+        return;
+      }
       if (!longPressTimer || !pointerStart) return;
       if (Math.hypot(e.clientX - pointerStart.x, e.clientY - pointerStart.y) > 10) {
         clearLongPress();
       }
     });
 
-    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
-      grid.addEventListener(ev, clearLongPress);
+    for (const ev of ['pointerup', 'pointercancel']) {
+      grid.addEventListener(ev, () => {
+        clearLongPress();
+        cleanupDrag();
+      });
     }
+    grid.addEventListener('pointerleave', clearLongPress);
 
-    // Right-click on desktop/Android also opens the app action sheet
     grid.addEventListener('contextmenu', (e) => {
       const tile = e.target.closest('.app-tile');
       if (!tile || state.reordering) return;
@@ -157,11 +223,6 @@ export function createLauncherController({
     });
 
     grid.addEventListener('click', (e) => {
-      const nudge = e.target.closest('button[data-nudge]');
-      if (nudge) {
-        moveApp(nudge.dataset.id, Number(nudge.dataset.nudge));
-        return;
-      }
       if (state.reordering) return;
 
       const btn = e.target.closest('button[data-action]');
@@ -182,7 +243,10 @@ export function createLauncherController({
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !$('app-action-sheet').hidden) closeAppSheet();
+      if (e.key === 'Escape') {
+        if (!$('app-action-sheet').hidden) closeAppSheet();
+        else if (state.reordering) exitReorderMode(true);
+      }
     });
   }
 
