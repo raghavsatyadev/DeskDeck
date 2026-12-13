@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --font-sans: 'Google Sans Flex', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Google Sans Code', ui-monospace, 'Cascadia Code', monospace;
 
@@ -28,6 +29,7 @@
   --danger-container: #fadcd9;
   --on-danger-container: #6e1a16;
   --danger-solid: #ba332b;
+  --on-danger-solid: #ffffff;
 
   /* Semantic Multi-Hue Category Families (matched OKLCH L ~0.91) */
   --cat-browser-bg: #dbe9fa;
@@ -70,6 +72,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
+    color-scheme: dark;
     /* Hue-Tinted Deep Dusk Canvas (OKLCH L 0.14 -> 0.25, zero #000 pits) */
     --bg: #14131a;
     --surface-lowest: #100f15;
@@ -94,6 +97,7 @@
     --danger-container: #451e1d;
     --on-danger-container: #ffb7b2;
     --danger-solid: #ef7870;
+    --on-danger-solid: #3b0807;
 
     /* Semantic Multi-Hue Dark Containers (matched OKLCH L ~0.24) */
     --cat-browser-bg: #1c2f46;
@@ -132,6 +136,7 @@
 }
 
 :root[data-theme='dark'] {
+  color-scheme: dark;
   --bg: #14131a;
   --surface-lowest: #100f15;
   --surface-low: #1c1a24;
@@ -155,6 +160,7 @@
   --danger-container: #451e1d;
   --on-danger-container: #ffb7b2;
   --danger-solid: #ef7870;
+    --on-danger-solid: #3b0807;
 
   --cat-browser-bg: #1c2f46;
   --cat-browser-fg: #9cc6f8;

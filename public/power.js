@@ -1,16 +1,16 @@
 import { registerPasskey } from '/webauthn.js';
 
-const POWER_COPY = {
+const LOCAL_PASSKEY_KEY = 'deskdeck_passkey_id';
+
+const CONFIRM_COPY = {
   sleep: {
-    doubleConfirm: false,
-    danger: false,
+    doubleConfirm: false, danger: false,
     title: 'Put PC to sleep?',
     copy: 'Your PC will enter sleep mode and DeskDeck will disconnect until it wakes.',
     label: 'Sleep',
   },
   restart: {
-    doubleConfirm: true,
-    danger: true,
+    doubleConfirm: true, danger: true,
     title: 'Restart PC?',
     copy: 'Windows will reboot. DeskDeck will come back automatically on the lock screen.',
     label: 'Continue',
@@ -19,8 +19,7 @@ const POWER_COPY = {
     label2: 'Yes, Restart Now',
   },
   shutdown: {
-    doubleConfirm: true,
-    danger: true,
+    doubleConfirm: true, danger: true,
     title: 'Shut down PC?',
     copy: 'Your PC will power off completely and cannot be woken from DeskDeck.',
     label: 'Continue',
@@ -28,12 +27,30 @@ const POWER_COPY = {
     copy2: 'Are you sure you want to completely power off the PC now?',
     label2: 'Yes, Shut Down Now',
   },
+  'reset-bio': {
+    doubleConfirm: false, danger: true,
+    title: 'Reset saved passkeys?',
+    copy: 'Removes all enrolled Face / Fingerprint passkeys for this host so you can re-enroll.',
+    label: 'Reset',
+  },
+  signout: {
+    doubleConfirm: false, danger: false,
+    title: 'Sign out of DeskDeck?',
+    copy: 'You will need Face / Fingerprint or your ID and password to unlock DeskDeck again.',
+    label: 'Sign out',
+  },
 };
 
-export function createPowerController({ $, state, api, haptic, showToast, refreshApps }) {
+export function createPowerController({ $, state, api, haptic, showToast, refreshApps, onSignedOut }) {
   let pendingAction = null;
   let confirmStep = 1;
   let stepCooldownTimer = null;
+  let lastOpener = null;
+
+  function setDeckInert(isInert) {
+    const deck = $('deck-view');
+    if (deck) deck.inert = isInert;
+  }
 
   function closeAllSheets() {
     clearTimeout(stepCooldownTimer);
@@ -41,48 +58,89 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
     $('confirm-sheet').hidden = true;
     $('pin-sheet').hidden = true;
     $('confirm-ok-btn').disabled = false;
+    setDeckInert(false);
     pendingAction = null;
     confirmStep = 1;
+    if (lastOpener && typeof lastOpener.focus === 'function') {
+      lastOpener.focus();
+      lastOpener = null;
+    }
   }
 
-  function syncBioButton() {
+  function openSheet(sheetId, focusElId) {
+    if (!lastOpener) lastOpener = document.activeElement;
+    $('power-sheet').hidden = true;
+    $('confirm-sheet').hidden = true;
+    $('pin-sheet').hidden = true;
+    setDeckInert(true);
+    $(sheetId).hidden = false;
+    setTimeout(() => $(focusElId)?.focus(), 40);
+  }
+
+  function isThisDeviceEnrolled() {
+    const localId = localStorage.getItem(LOCAL_PASSKEY_KEY);
+    const serverIds = state.webauthn.credentialIds || [];
+    return Boolean(localId && serverIds.includes(localId));
+  }
+
+  function syncSheetState() {
+    $('sheet-unlock-btn').classList.toggle('power-btn-primary', Boolean(state.system.locked));
+
     const btn = $('enroll-bio-btn');
     const label = $('enroll-bio-label');
-    if (state.webauthn.available && state.webauthn.hasPasskeys) {
+    const resetBtn = $('reset-bio-btn');
+    const enrolledHere = isThisDeviceEnrolled();
+
+    if (state.webauthn.available && enrolledHere) {
       label.textContent = 'Face / Fingerprint enabled ✓';
       btn.classList.add('power-btn-enabled');
       btn.classList.remove('power-btn-primary');
       btn.disabled = true;
     } else if (!state.webauthn.available && state.wifiInfo?.httpsUrl) {
       label.textContent = 'Open HTTPS to enable Face / Fingerprint';
-      btn.classList.remove('power-btn-enabled');
-      btn.classList.add('power-btn-primary');
+      btn.classList.remove('power-btn-enabled', 'power-btn-primary');
       btn.disabled = false;
     } else {
-      label.textContent = 'Enable Face / Fingerprint';
+      label.textContent = state.webauthn.hasPasskeys
+        ? 'Enable Face / Fingerprint on this device'
+        : 'Enable Face / Fingerprint';
       btn.classList.remove('power-btn-enabled');
-      btn.classList.add('power-btn-primary');
+      btn.classList.toggle('power-btn-primary', !state.system.locked);
       btn.disabled = false;
     }
+
+    resetBtn.hidden = !(state.webauthn.available && state.webauthn.hasPasskeys);
   }
 
   function openPinSheet() {
-    closeAllSheets();
     $('win-pin').value = '';
-    $('pin-sheet').hidden = false;
-    setTimeout(() => $('win-pin').focus(), 60);
+    openSheet('pin-sheet', 'win-pin');
   }
 
-  async function executePowerAction(action) {
+  async function executeAction(action) {
     closeAllSheets();
     haptic(20);
     try {
+      if (action === 'reset-bio') {
+        await api('/api/webauthn/clear', { method: 'POST', body: '{}' });
+        localStorage.removeItem(LOCAL_PASSKEY_KEY);
+        state.webauthn.hasPasskeys = false;
+        state.webauthn.credentialIds = [];
+        syncSheetState();
+        showToast('Saved passkeys cleared');
+        return;
+      }
+      if (action === 'signout') {
+        await api('/api/logout', { method: 'POST', body: '{}' }).catch(() => {});
+        onSignedOut();
+        return;
+      }
       await api('/api/system/power', { method: 'POST', body: JSON.stringify({ action }) });
       const labels = {
         lock: 'PC locked',
-        sleep: 'Putting PC to sleep...',
-        restart: 'Restarting PC...',
-        shutdown: 'Shutting down PC...',
+        sleep: 'Putting PC to sleep…',
+        restart: 'Restarting PC…',
+        shutdown: 'Shutting down PC…',
       };
       showToast(labels[action] || 'Done');
       if (action === 'lock') setTimeout(refreshApps, 900);
@@ -94,8 +152,8 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
   function bind() {
     $('power-btn').addEventListener('click', () => {
       haptic(10);
-      syncBioButton();
-      $('power-sheet').hidden = false;
+      syncSheetState();
+      openSheet('power-sheet', 'power-close-btn');
     });
 
     $('power-close-btn').addEventListener('click', closeAllSheets);
@@ -104,9 +162,7 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
     $('banner-unlock-btn').addEventListener('click', openPinSheet);
 
     for (const id of ['power-sheet', 'confirm-sheet', 'pin-sheet']) {
-      $(id).addEventListener('click', (e) => {
-        if (e.target === $(id)) closeAllSheets();
-      });
+      $(id).addEventListener('click', (e) => { if (e.target === $(id)) closeAllSheets(); });
     }
 
     $('power-sheet').addEventListener('click', async (e) => {
@@ -114,52 +170,53 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
       if (!btn || btn.disabled) return;
       const action = btn.dataset.power;
       if (action === 'unlock') { openPinSheet(); return; }
-      if (action === 'lock') { executePowerAction('lock'); return; }
+      if (action === 'lock') { executeAction('lock'); return; }
       if (action === 'enroll-bio') {
         if (!state.webauthn.available && state.wifiInfo?.httpsUrl) {
           closeAllSheets();
-          showToast('Opening HTTPS for Face / Fingerprint...');
+          showToast('Opening HTTPS for Face / Fingerprint…');
           window.location.href = state.wifiInfo.httpsUrl;
           return;
         }
         btn.disabled = true;
         try {
-          await registerPasskey(api);
+          const res = await registerPasskey(api);
+          if (res.credentialId) localStorage.setItem(LOCAL_PASSKEY_KEY, res.credentialId);
           state.webauthn.hasPasskeys = true;
-          syncBioButton();
+          state.webauthn.credentialIds = [...(state.webauthn.credentialIds || []), res.credentialId].filter(Boolean);
+          syncSheetState();
           closeAllSheets();
           showToast('Face / Fingerprint enabled');
         } catch (err) {
           if (err.name === 'InvalidStateError') {
             state.webauthn.hasPasskeys = true;
-            syncBioButton();
+            syncSheetState();
             closeAllSheets();
             showToast('Face / Fingerprint is already enabled on this device');
           } else {
             btn.disabled = false;
-            showToast(err.message, true);
+            showToast(err.message, !err.cancelled);
           }
         }
         return;
       }
 
-      const meta = POWER_COPY[action];
+      const meta = CONFIRM_COPY[action];
       if (!meta) return;
       pendingAction = action;
       confirmStep = 1;
-      $('power-sheet').hidden = true;
       $('confirm-title').textContent = meta.title;
       $('confirm-copy').textContent = meta.copy;
       const okBtn = $('confirm-ok-btn');
       okBtn.textContent = meta.label;
       okBtn.className = meta.danger ? 'btn-danger' : 'btn-primary';
       okBtn.disabled = false;
-      $('confirm-sheet').hidden = false;
+      openSheet('confirm-sheet', 'confirm-cancel-btn');
     });
 
     $('confirm-ok-btn').addEventListener('click', () => {
       if (!pendingAction) return;
-      const meta = POWER_COPY[pendingAction];
+      const meta = CONFIRM_COPY[pendingAction];
       if (meta.doubleConfirm && confirmStep === 1) {
         confirmStep = 2;
         haptic(15);
@@ -171,7 +228,7 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
         stepCooldownTimer = setTimeout(() => { okBtn.disabled = false; }, 600);
         return;
       }
-      executePowerAction(pendingAction);
+      executeAction(pendingAction);
     });
 
     $('pin-form').addEventListener('submit', async (e) => {
@@ -182,17 +239,14 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
       btn.disabled = true;
       haptic(15);
       try {
-        const res = await api('/api/system/unlock', {
-          method: 'POST',
-          body: JSON.stringify({ pin }),
-        });
+        const res = await api('/api/system/unlock', { method: 'POST', body: JSON.stringify({ pin }) });
         $('win-pin').value = '';
         closeAllSheets();
         if (res.system) {
           state.system = res.system;
           $('lock-banner').hidden = !state.system.locked;
         }
-        showToast(res.system?.locked ? 'PIN sent - still locked (check PIN)' : 'Windows unlocked');
+        showToast(res.system?.locked ? 'PIN sent — still locked (check PIN)' : 'Windows unlocked');
       } catch (err) {
         showToast(err.message, true);
       } finally {
@@ -200,10 +254,8 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
       }
     });
 
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeAllSheets();
-    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllSheets(); });
   }
 
-  return { bind, syncBioButton, closeAllSheets };
+  return { bind, syncSheetState, closeAllSheets };
 }

@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_PATH = path.resolve(__dirname, '..', 'config.json');
 
 function readRawConfig() {
-  return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+  return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8').replace(/^\uFEFF/, ''));
 }
 
 function writeRawConfig(data) {
@@ -41,7 +41,7 @@ function usage() {
 Commands:
   list [--json]
   add --id <id> --name <label> --launch <path-or-uri> --process <exe1,exe2>
-      [--category work|media|dev|utility|browser|chat]
+      [--category work|media|dev|utility|browser|chat|games]
       [--icon browser|terminal|chat|music|code|note|calc|folder|video|game|settings|app]
       [--args "arg1,arg2"] [--cwd <dir>] [--force-close]
   remove <id>

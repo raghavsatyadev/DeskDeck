@@ -10,6 +10,7 @@
     "server": {
       "type": "object",
       "properties": {
+        "httpsPort": { "type": "integer", "minimum": 1024, "maximum": 65535, "default": 8443, "description": "HTTPS TCP port when TLS certs are present." },
         "port": {
           "type": "integer",
           "minimum": 1024,

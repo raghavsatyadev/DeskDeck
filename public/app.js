@@ -11,9 +11,13 @@ const state = {
   pollTimer: null,
   toastTimer: null,
   hasRenderedOnce: false,
+  lastFilterSig: '',
+  lastGridSig: '',
   system: { locked: false, isSystemService: false },
   wifiInfo: null,
-  webauthn: { available: false, hasPasskeys: false },
+  webauthn: { available: false, hasPasskeys: false, credentialIds: [] },
+  hadQueryError: false,
+  autoBioAttempted: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -46,17 +50,32 @@ async function api(path, options = {}) {
   return data;
 }
 
+function getEffectiveTheme() {
+  const saved = document.documentElement.dataset.theme;
+  if (saved === 'light' || saved === 'dark') return saved;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function syncThemeChrome() {
+  const isDark = getEffectiveTheme() === 'dark';
+  $('theme-icon-sun').hidden = !isDark;
+  $('theme-icon-moon').hidden = isDark;
+  $('theme-btn').setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+  const meta = $('meta-theme-color');
+  if (meta) meta.setAttribute('content', isDark ? '#14131A' : '#FAF8F5');
+}
+
 function applySavedTheme() {
   const saved = localStorage.getItem('deskdeck_theme');
   if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+  syncThemeChrome();
 }
 
 function toggleTheme() {
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const current = document.documentElement.dataset.theme || (prefersDark ? 'dark' : 'light');
-  const next = current === 'dark' ? 'light' : 'dark';
+  const next = getEffectiveTheme() === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
   localStorage.setItem('deskdeck_theme', next);
+  syncThemeChrome();
   haptic(10);
 }
 
@@ -75,7 +94,7 @@ function shapeBadgeHtml(category, iconKey) {
   return `
     <div class="shape-badge" data-cat="${safeCat}">
       <svg class="shape-bg" viewBox="0 0 48 48" aria-hidden="true"><path d="${shapePath}"/></svg>
-      <svg class="shape-glyph" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${glyphPaths}</svg>
+      <svg class="shape-glyph" aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${glyphPaths}</svg>
     </div>
   `;
 }
@@ -102,16 +121,23 @@ function renderHero() {
 function renderFilters() {
   const bar = $('filter-bar');
   const categories = [...new Set(state.apps.map((a) => a.category))];
-  if (categories.length <= 1 && state.apps.length <= 4) { bar.hidden = true; return; }
+  if (categories.length <= 1 && state.apps.length <= 4) {
+    bar.hidden = true;
+    state.lastFilterSig = '';
+    return;
+  }
   const filters = ['all', 'running', ...categories];
   if (!filters.includes(state.activeFilter)) state.activeFilter = 'all';
+  const sig = `${state.activeFilter}|${filters.join(',')}`;
+  if (sig === state.lastFilterSig) return;
+  state.lastFilterSig = sig;
   bar.hidden = false;
   bar.innerHTML = filters
     .map((key) => {
       const label = escapeHtml(CATEGORY_LABELS[key] || key);
       const safeKey = escapeHtml(key);
-      const active = key === state.activeFilter ? ' is-active' : '';
-      return `<button type="button" class="chip${active}" data-filter="${safeKey}">${label}</button>`;
+      const isActive = key === state.activeFilter;
+      return `<button type="button" class="chip${isActive ? ' is-active' : ''}" data-filter="${safeKey}" aria-pressed="${isActive}">${label}</button>`;
     })
     .join('');
 }
@@ -126,10 +152,17 @@ function renderGrid() {
   renderHero();
   renderFilters();
 
+  const items = getFilteredApps();
+  const sig = JSON.stringify({
+    f: state.activeFilter,
+    b: [...state.busyIds].sort(),
+    i: items.map((a) => [a.id, a.name, a.category, a.icon, a.running]),
+  });
+  if (sig === state.lastGridSig) return;
+  state.lastGridSig = sig;
+
   const grid = $('app-grid');
   const empty = $('empty-state');
-  const items = getFilteredApps();
-
   if (items.length === 0) { grid.innerHTML = ''; empty.hidden = false; return; }
   empty.hidden = true;
 
@@ -169,7 +202,44 @@ function renderGrid() {
     .join('');
 }
 
-const power = createPowerController({ $, state, api, haptic, showToast, refreshApps });
+const power = createPowerController({
+  $, state, api, haptic, showToast, refreshApps,
+  onSignedOut: () => {
+    state.autoBioAttempted = true;
+    setAuthenticated(false);
+  },
+});
+
+function showPasswordForm() {
+  $('bio-pending-card').hidden = true;
+  $('login-form').hidden = false;
+  $('login-submit').disabled = false;
+}
+
+async function runBiometricLogin(isAuto = false) {
+  const btn = $('bio-login-btn');
+  const errorEl = $('login-error');
+  errorEl.hidden = true;
+  btn.disabled = true;
+  if (isAuto) {
+    $('login-form').hidden = true;
+    $('bio-pending-card').hidden = false;
+  }
+  try {
+    await loginWithPasskey(api);
+    const status = await api('/api/auth/status');
+    setAuthenticated(true, status.wifi, status.webauthn);
+  } catch (err) {
+    showPasswordForm();
+    if (!err.cancelled || !isAuto) {
+      errorEl.textContent = err.message;
+      errorEl.hidden = false;
+    }
+    if (!isAuto) haptic(20);
+  } finally {
+    btn.disabled = false;
+  }
+}
 
 function setAuthenticated(isAuth, wifiInfo, webauthnInfo) {
   state.authenticated = isAuth;
@@ -188,12 +258,18 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo) {
 
   const canBioLogin = !isAuth && isWebAuthnSupported() && state.webauthn.available && state.webauthn.hasPasskeys;
   $('bio-login-btn').hidden = !canBioLogin;
-  power.syncBioButton();
+  power.syncSheetState();
 
   stopPolling();
   if (isAuth) {
     state.hasRenderedOnce = false;
+    state.lastGridSig = '';
     refreshApps().then(() => startPolling());
+  } else if (canBioLogin && !state.hadQueryError && !state.autoBioAttempted) {
+    state.autoBioAttempted = true;
+    runBiometricLogin(true);
+  } else {
+    showPasswordForm();
   }
 }
 
@@ -270,32 +346,17 @@ function bindEvents() {
     haptic(15);
   });
 
-  $('bio-login-btn').addEventListener('click', async () => {
-    const btn = $('bio-login-btn');
-    const errorEl = $('login-error');
-    errorEl.hidden = true;
-    btn.disabled = true;
+  $('bio-use-password-btn').addEventListener('click', () => {
+    showPasswordForm();
+    $('username').focus();
+  });
+
+  $('bio-login-btn').addEventListener('click', () => {
     haptic(14);
-    try {
-      await loginWithPasskey(api);
-      const status = await api('/api/auth/status');
-      setAuthenticated(true, status.wifi, status.webauthn);
-    } catch (err) {
-      errorEl.textContent = err.message;
-      errorEl.hidden = false;
-      haptic(25);
-    } finally {
-      btn.disabled = false;
-    }
+    runBiometricLogin(false);
   });
 
   power.bind();
-
-  $('logout-btn').addEventListener('click', async () => {
-    await api('/api/logout', { method: 'POST', body: '{}' }).catch(() => {});
-    haptic(12);
-    setAuthenticated(false);
-  });
 
   $('refresh-btn').addEventListener('click', () => { haptic(10); refreshApps(); });
   $('theme-btn').addEventListener('click', toggleTheme);
@@ -314,6 +375,8 @@ function bindEvents() {
     triggerAppAction(btn.dataset.id, btn.dataset.action);
   });
 
+  window.addEventListener('pageshow', () => { $('login-submit').disabled = false; });
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.authenticated) refreshApps();
   });
@@ -323,6 +386,7 @@ function showQueryErrorIfAny() {
   const params = new URLSearchParams(window.location.search);
   const errMsg = params.get('error');
   if (errMsg) {
+    state.hadQueryError = true;
     const errorEl = $('login-error');
     errorEl.textContent = errMsg;
     errorEl.hidden = false;

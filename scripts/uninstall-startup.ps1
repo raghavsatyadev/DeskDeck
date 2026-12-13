@@ -1,3 +1,4 @@
+#Requires -RunAsAdministrator
 $projectDir = Split-Path -Parent $PSScriptRoot
 $taskName = "DeskDeck"
 if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {

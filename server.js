@@ -35,7 +35,7 @@ function sendJson(res, statusCode, payload, extraHeaders = {}) {
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
-    'Referrer-Policy': 'no-referrer',
+    'Referrer-Policy': 'same-origin',
     ...extraHeaders,
   });
   res.end(body);
@@ -93,7 +93,7 @@ function serveStatic(req, res, pathname) {
       'Expires': '0',
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
-      'Referrer-Policy': 'no-referrer',
+      'Referrer-Policy': 'same-origin',
     });
     if (req.method === 'HEAD') { res.end(); return; }
     fs.createReadStream(fullPath).pipe(res);
@@ -147,15 +147,46 @@ async function main() {
     }
     const rpId = url.hostname;
     const pathname = url.pathname;
-    const expectedOrigin = `${proto}://${hostHeader}`;
+    const expectedOrigin = url.origin;
 
-    // CSRF protection: enforce same-origin on state-changing POST requests
-    if (req.method === 'POST') {
-      const origin = req.headers.origin;
-      if (origin && origin !== expectedOrigin) {
-        return sendJson(res, 403, { error: 'Cross-origin POST rejected.' });
+    const rejectPost = (code, message) => {
+      if (pathname === '/login') {
+        res.writeHead(303, { Location: `/?error=${encodeURIComponent(message)}`, 'Cache-Control': 'no-store' });
+        res.end();
+        return;
       }
-      if (pathname.startsWith('/api/')) {
+      return sendJson(res, code, { error: message });
+    };
+
+    const normOrigin = (val) => {
+      if (!val || val === 'null') return null;
+      try { return new URL(val).origin; } catch { return '__invalid__'; }
+    };
+
+    // CSRF protection: enforce same-origin (blocks cross-site AND other *.nip.io hosts)
+    if (req.method === 'POST') {
+      const secFetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+      if (secFetchSite && secFetchSite !== 'same-origin') {
+        return rejectPost(403, 'Cross-origin POST rejected.');
+      }
+      const rawOrigin = req.headers.origin;
+      const parsedOrigin = normOrigin(rawOrigin);
+      const parsedReferer = normOrigin(req.headers.referer);
+      const isApi = pathname.startsWith('/api/');
+
+      if (parsedOrigin && parsedOrigin !== expectedOrigin) {
+        return rejectPost(403, 'Cross-origin POST rejected.');
+      }
+      if (!parsedOrigin) {
+        const trustedSameOrigin =
+          secFetchSite === 'same-origin' ||
+          parsedReferer === expectedOrigin ||
+          (isApi && rawOrigin === undefined && !secFetchSite);
+        if (!trustedSameOrigin) {
+          return rejectPost(403, 'Cross-origin POST rejected.');
+        }
+      }
+      if (isApi) {
         const ct = String(req.headers['content-type'] || '').toLowerCase();
         if (!ct.startsWith('application/json')) {
           return sendJson(res, 415, { error: 'Content-Type must be application/json.' });
@@ -230,6 +261,7 @@ async function main() {
             available: canUseWebAuthn,
             hasPasskeys: canUseWebAuthn && webauthn.hasPasskeys(rpId),
             rpId: canUseWebAuthn ? rpId : null,
+            credentialIds: session && canUseWebAuthn ? webauthn.getCredentialIds(rpId) : [],
           },
         });
       }
@@ -246,7 +278,7 @@ async function main() {
           return sendJson(res, 400, { error: 'Biometric login requires HTTPS with a domain name.' });
         }
         const body = await readJsonBody(req);
-        webauthn.verifyLogin({ rpId, origin: `${proto}://${hostHeader}`, body });
+        webauthn.verifyLogin({ rpId, origin: expectedOrigin, body });
         const cookie = auth.issueSessionCookie(isHttps);
         return sendJson(res, 200, { ok: true, username: auth.username }, { 'Set-Cookie': cookie });
       }
@@ -266,7 +298,7 @@ async function main() {
       }
 
       if (pathname === '/api/logout' && req.method === 'POST') {
-        const clearCookie = auth.logout(req);
+        const clearCookie = auth.logout(req, isHttps);
         return sendJson(res, 200, { ok: true }, { 'Set-Cookie': clearCookie });
       }
 
@@ -322,7 +354,7 @@ async function main() {
           return sendJson(res, 400, { error: 'Biometric enrollment requires HTTPS.' });
         }
         const body = await readJsonBody(req);
-        const result = webauthn.verifyRegister({ rpId, origin: `${proto}://${hostHeader}`, body });
+        const result = webauthn.verifyRegister({ rpId, origin: expectedOrigin, body });
         return sendJson(res, 200, result);
       }
 

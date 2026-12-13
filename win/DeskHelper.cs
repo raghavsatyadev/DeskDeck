@@ -331,6 +331,16 @@ namespace DeskHelper
             finally { Win32.CloseHandle(token); }
         }
 
+        private static void RunShutdownExe(string args)
+        {
+            using (var p = Process.Start(new ProcessStartInfo("shutdown.exe", args) { CreateNoWindow = true, UseShellExecute = false }))
+            {
+                if (p == null) throw new InvalidOperationException("Failed to start shutdown.exe");
+                p.WaitForExit(3000);
+                if (p.HasExited && p.ExitCode != 0)
+                    throw new InvalidOperationException("shutdown.exe exited with code " + p.ExitCode);
+            }
+        }
         private static int RunPower(string action)
         {
             switch (action.ToLowerInvariant())
@@ -344,10 +354,10 @@ namespace DeskHelper
                         throw new Win32Exception(Marshal.GetLastWin32Error(), "SetSuspendState failed");
                     return 0;
                 case "restart":
-                    Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 2 /c \"DeskDeck remote restart\"") { CreateNoWindow = true, UseShellExecute = false });
+                    RunShutdownExe("/r /t 2 /c \"DeskDeck remote restart\"");
                     return 0;
                 case "shutdown":
-                    Process.Start(new ProcessStartInfo("shutdown.exe", "/s /t 2 /c \"DeskDeck remote shutdown\"") { CreateNoWindow = true, UseShellExecute = false });
+                    RunShutdownExe("/s /t 2 /c \"DeskDeck remote shutdown\"");
                     return 0;
                 default:
                     throw new InvalidOperationException("Unknown power action: " + action);

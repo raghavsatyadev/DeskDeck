@@ -14,6 +14,32 @@ function bufToB64url(buf) {
   return btoa(bin).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
+function normalizeWebAuthnError(err, mode) {
+  if (!err) return new Error('Biometric check failed.');
+  if (err.name === 'NotAllowedError' || err.name === 'AbortError') {
+    const out = new Error(
+      mode === 'login'
+        ? 'Face / Fingerprint cancelled. Use your ID & password or try again.'
+        : 'Face / Fingerprint setup cancelled.'
+    );
+    out.cancelled = true;
+    return out;
+  }
+  if (err.name === 'InvalidStateError') {
+    const out = new Error('Face / Fingerprint is already enabled on this device.');
+    out.name = 'InvalidStateError';
+    return out;
+  }
+  if (err.name === 'SecurityError') {
+    return new Error('Untrusted HTTPS certificate or domain mismatch for passkeys.');
+  }
+  if (err.name === 'NotSupportedError') {
+    return new Error('This device or browser does not support Face / Fingerprint passkeys.');
+  }
+  const cleanMsg = String(err.message || 'Biometric check failed.').replace(/\s*See:\s*https?:\/\/\S+/gi, '').trim();
+  return new Error(cleanMsg || 'Biometric check failed.');
+}
+
 export function isWebAuthnSupported() {
   return Boolean(window.isSecureContext && window.PublicKeyCredential && navigator.credentials);
 }
@@ -33,8 +59,13 @@ export async function registerPasskey(apiFn) {
     })),
   };
 
-  const cred = await navigator.credentials.create({ publicKey });
-  if (!cred) throw new Error('Passkey setup cancelled.');
+  let cred;
+  try {
+    cred = await navigator.credentials.create({ publicKey });
+  } catch (err) {
+    throw normalizeWebAuthnError(err, 'register');
+  }
+  if (!cred) throw normalizeWebAuthnError({ name: 'AbortError' }, 'register');
 
   const resp = cred.response;
   if (typeof resp.getPublicKey !== 'function' || typeof resp.getAuthenticatorData !== 'function') {
@@ -44,17 +75,20 @@ export async function registerPasskey(apiFn) {
   const spki = resp.getPublicKey();
   const authData = resp.getAuthenticatorData();
   const alg = typeof resp.getPublicKeyAlgorithm === 'function' ? resp.getPublicKeyAlgorithm() : -7;
+  const transports = typeof resp.getTransports === 'function' ? resp.getTransports() : undefined;
 
-  return apiFn('/api/webauthn/register/verify', {
+  const result = await apiFn('/api/webauthn/register/verify', {
     method: 'POST',
     body: JSON.stringify({
       id: cred.id,
       alg,
+      transports,
       publicKeySpki: bufToB64url(spki),
       authenticatorData: bufToB64url(authData),
       clientDataJSON: bufToB64url(resp.clientDataJSON),
     }),
   });
+  return { ...result, credentialId: cred.id };
 }
 
 export async function loginWithPasskey(apiFn) {
@@ -71,8 +105,13 @@ export async function loginWithPasskey(apiFn) {
     })),
   };
 
-  const assertion = await navigator.credentials.get({ publicKey });
-  if (!assertion) throw new Error('Biometric sign-in cancelled.');
+  let assertion;
+  try {
+    assertion = await navigator.credentials.get({ publicKey });
+  } catch (err) {
+    throw normalizeWebAuthnError(err, 'login');
+  }
+  if (!assertion) throw normalizeWebAuthnError({ name: 'AbortError' }, 'login');
 
   const resp = assertion.response;
   return apiFn('/api/webauthn/login/verify', {
