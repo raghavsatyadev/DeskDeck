@@ -1,0 +1,191 @@
+:root {
+  --font-sans: 'Google Sans Flex', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Google Sans Code', ui-monospace, 'Cascadia Code', monospace;
+
+  /* M3E Warm Alabaster Light Canvas (OKLCH L ~0.98, C <= 0.012) */
+  --bg: #faf8f5;
+  --surface-lowest: #ffffff;
+  --surface-low: #f3f0ea;
+  --surface: #ece7df;
+  --surface-high: #e3ddd3;
+  --ink: #1c1922;
+  --ink-muted: #5e5868;
+
+  /* Expressive Heliotrope Primary (5-10% screen budget) */
+  --primary: #6344b5;
+  --primary-hover: #53369f;
+  --on-primary: #ffffff;
+  --primary-container: #e8ddff;
+  --on-primary-container: #241059;
+  --on-primary-container-muted: #4b3878;
+
+  /* Semantic Status (harmonized) */
+  --live-container: #d8f1e3;
+  --on-live-container: #11452b;
+  --on-live-muted: #2d6649;
+  --live-dot: #1c8550;
+
+  --danger-container: #fadcd9;
+  --on-danger-container: #6e1a16;
+  --danger-solid: #ba332b;
+
+  /* Semantic Multi-Hue Category Families (matched OKLCH L ~0.91) */
+  --cat-browser-bg: #dbe9fa;
+  --cat-browser-fg: #174578;
+  --cat-browser-muted: #3c628e;
+
+  --cat-dev-bg: #f8e5cc;
+  --cat-dev-fg: #6f3f08;
+  --cat-dev-muted: #8c5f2b;
+
+  --cat-chat-bg: #d9f0e2;
+  --cat-chat-fg: #155233;
+  --cat-chat-muted: #386e51;
+
+  --cat-media-bg: #f1dff6;
+  --cat-media-fg: #5d2473;
+  --cat-media-muted: #78488b;
+
+  --cat-work-bg: #f5ebd1;
+  --cat-work-fg: #63490b;
+  --cat-work-muted: #80682f;
+
+  --cat-games-bg: #f9dfe6;
+  --cat-games-fg: #7a203e;
+  --cat-games-muted: #964560;
+
+  --cat-utility-bg: #e9e4dc;
+  --cat-utility-fg: #443e37;
+  --cat-utility-muted: #665e55;
+
+  /* Luminous 1+1=3 hero sheen stops (hue-shifted +15deg) */
+  --sheen-a: rgba(118, 82, 201, 0.14);
+  --sheen-b: rgba(168, 92, 214, 0.08);
+
+  --grad: 0;
+  --radius-tile: 26px;
+  --radius-tile-active: 30px;
+  --radius-pill: 999px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    /* Hue-Tinted Deep Dusk Canvas (OKLCH L 0.14 -> 0.25, zero #000 pits) */
+    --bg: #14131a;
+    --surface-lowest: #100f15;
+    --surface-low: #1c1a24;
+    --surface: #23202d;
+    --surface-high: #2d293a;
+    --ink: #f2eef8;
+    --ink-muted: #b0a8be;
+
+    --primary: #cbb6ff;
+    --primary-hover: #dacaff;
+    --on-primary: #291361;
+    --primary-container: #392869;
+    --on-primary-container: #ece3ff;
+    --on-primary-container-muted: #c6b6e8;
+
+    --live-container: #163827;
+    --on-live-container: #9be8be;
+    --on-live-muted: #74ba95;
+    --live-dot: #58d994;
+
+    --danger-container: #451e1d;
+    --on-danger-container: #ffb7b2;
+    --danger-solid: #ef7870;
+
+    /* Semantic Multi-Hue Dark Containers (matched OKLCH L ~0.24) */
+    --cat-browser-bg: #1c2f46;
+    --cat-browser-fg: #9cc6f8;
+    --cat-browser-muted: #769cc9;
+
+    --cat-dev-bg: #3b2916;
+    --cat-dev-fg: #f6bd78;
+    --cat-dev-muted: #c7985d;
+
+    --cat-chat-bg: #173626;
+    --cat-chat-fg: #8adba9;
+    --cat-chat-muted: #67ad82;
+
+    --cat-media-bg: #341e3e;
+    --cat-media-fg: #dfaef2;
+    --cat-media-muted: #b386c4;
+
+    --cat-work-bg: #372d16;
+    --cat-work-fg: #ead084;
+    --cat-work-muted: #bca666;
+
+    --cat-games-bg: #3d1d29;
+    --cat-games-fg: #f7a6be;
+    --cat-games-muted: #c97f96;
+
+    --cat-utility-bg: #2a2730;
+    --cat-utility-fg: #d4cddc;
+    --cat-utility-muted: #a49cb0;
+
+    --sheen-a: rgba(186, 154, 255, 0.16);
+    --sheen-b: rgba(126, 206, 178, 0.09);
+
+    --grad: -25;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #14131a;
+  --surface-lowest: #100f15;
+  --surface-low: #1c1a24;
+  --surface: #23202d;
+  --surface-high: #2d293a;
+  --ink: #f2eef8;
+  --ink-muted: #b0a8be;
+
+  --primary: #cbb6ff;
+  --primary-hover: #dacaff;
+  --on-primary: #291361;
+  --primary-container: #392869;
+  --on-primary-container: #ece3ff;
+  --on-primary-container-muted: #c6b6e8;
+
+  --live-container: #163827;
+  --on-live-container: #9be8be;
+  --on-live-muted: #74ba95;
+  --live-dot: #58d994;
+
+  --danger-container: #451e1d;
+  --on-danger-container: #ffb7b2;
+  --danger-solid: #ef7870;
+
+  --cat-browser-bg: #1c2f46;
+  --cat-browser-fg: #9cc6f8;
+  --cat-browser-muted: #769cc9;
+
+  --cat-dev-bg: #3b2916;
+  --cat-dev-fg: #f6bd78;
+  --cat-dev-muted: #c7985d;
+
+  --cat-chat-bg: #173626;
+  --cat-chat-fg: #8adba9;
+  --cat-chat-muted: #67ad82;
+
+  --cat-media-bg: #341e3e;
+  --cat-media-fg: #dfaef2;
+  --cat-media-muted: #b386c4;
+
+  --cat-work-bg: #372d16;
+  --cat-work-fg: #ead084;
+  --cat-work-muted: #bca666;
+
+  --cat-games-bg: #3d1d29;
+    --cat-games-fg: #f7a6be;
+    --cat-games-muted: #c97f96;
+
+    --cat-utility-bg: #2a2730;
+  --cat-utility-fg: #d4cddc;
+  --cat-utility-muted: #a49cb0;
+
+  --sheen-a: rgba(186, 154, 255, 0.16);
+  --sheen-b: rgba(126, 206, 178, 0.09);
+
+  --grad: -25;
+}

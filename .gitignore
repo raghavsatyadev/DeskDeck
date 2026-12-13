@@ -1,0 +1,22 @@
+# Local secrets & credentials (never commit)
+auth.json
+passkeys.json
+certs/
+config.json
+win/*.exe
+.env
+
+# Scratch & temporary files
+tmp/
+/tmp/
+
+# Local agent notes
+.agents/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+
+# Dependencies & OS noise
+node_modules/
+.DS_Store
+Thumbs.db

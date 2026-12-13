@@ -1,0 +1,15 @@
+{
+  "name": "deskdeck",
+  "version": "1.0.0",
+  "description": "Wi-Fi-only mobile web deck to open and close Windows desktop apps, configured via config.json.",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "set-auth": "node scripts/set-auth.js",
+    "apps": "node scripts/apps.js"
+  }
+}

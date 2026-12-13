@@ -1,0 +1,48 @@
+{
+  "$schema": "./config.schema.json",
+  "server": {
+    "port": 8420,
+    "httpsPort": 8443,
+    "interface": "auto",
+    "allowLocalhost": true,
+    "pollIntervalMs": 4000
+  },
+  "apps": [
+    {
+      "id": "chrome",
+      "name": "Chrome",
+      "category": "browser",
+      "icon": "browser",
+      "launch": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "args": [],
+      "processNames": ["chrome.exe"]
+    },
+    {
+      "id": "terminal",
+      "name": "Terminal",
+      "category": "dev",
+      "icon": "terminal",
+      "launch": "wt.exe",
+      "args": [],
+      "processNames": ["WindowsTerminal.exe"]
+    },
+    {
+      "id": "notepad",
+      "name": "Notepad",
+      "category": "utility",
+      "icon": "note",
+      "launch": "notepad.exe",
+      "args": [],
+      "processNames": ["Notepad.exe", "notepad.exe"]
+    },
+    {
+      "id": "calculator",
+      "name": "Calculator",
+      "category": "utility",
+      "icon": "calc",
+      "launch": "calc.exe",
+      "args": [],
+      "processNames": ["CalculatorApp.exe", "Calculator.exe"]
+    }
+  ]
+}

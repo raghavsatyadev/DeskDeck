@@ -1,0 +1,6 @@
+{
+  "username": "admin",
+  "salt": "replace-by-running-npm-run-set-auth",
+  "passwordHash": "replace-by-running-npm-run-set-auth",
+  "sessionSecret": "replace-by-running-npm-run-set-auth"
+}
