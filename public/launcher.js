@@ -1,3 +1,5 @@
+import { closeAnimatedSheet, flipReorderGrid, openAnimatedSheet, triggerOnceClass } from '/motion.js';
+
 export function createLauncherController({
   $, state, api, haptic, showToast, renderGrid, triggerAppAction, buildIconBoxHtml,
 }) {
@@ -13,10 +15,11 @@ export function createLauncherController({
   }
 
   function closeAppSheet() {
-    $('app-action-sheet').hidden = true;
-    const deck = $('deck-view');
-    if (deck) deck.inert = false;
     activeSheetAppId = null;
+    closeAnimatedSheet($('app-action-sheet'), () => {
+      const deck = $('deck-view');
+      if (deck) deck.inert = false;
+    });
   }
 
   function openAppSheet(appId) {
@@ -33,8 +36,7 @@ export function createLauncherController({
     $('app-sheet-force-btn').hidden = !app.running;
     const deck = $('deck-view');
     if (deck) deck.inert = true;
-    $('app-action-sheet').hidden = false;
-    setTimeout(() => $('app-sheet-close-btn')?.focus(), 40);
+    openAnimatedSheet($('app-action-sheet'), () => $('app-sheet-close-btn')?.focus());
   }
 
   function enterReorderMode() {
@@ -45,7 +47,9 @@ export function createLauncherController({
     state.reordering = true;
     state.activeFilter = 'all';
     originalOrder = state.apps.map((a) => a.id);
-    $('reorder-bar').hidden = false;
+    const bar = $('reorder-bar');
+    bar.hidden = false;
+    triggerOnceClass(bar, 'banner-enter', 300);
     $('reorder-btn').classList.add('is-active');
     state.lastGridSig = '';
     renderGrid();
@@ -132,8 +136,10 @@ export function createLauncherController({
     const grid = $('app-grid');
     const sourceEl = grid.querySelector(`.app-tile[data-app-id="${CSS.escape(drag.appId)}"]`);
     if (sourceEl && targetTile.parentNode === grid) {
-      if (fromIdx < toIdx) grid.insertBefore(sourceEl, targetTile.nextSibling);
-      else grid.insertBefore(sourceEl, targetTile);
+      flipReorderGrid(grid, drag.appId, () => {
+        if (fromIdx < toIdx) grid.insertBefore(sourceEl, targetTile.nextSibling);
+        else grid.insertBefore(sourceEl, targetTile);
+      });
     }
     haptic(6);
   }

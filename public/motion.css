@@ -1,0 +1,337 @@
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-expressive: cubic-bezier(0.2, 0.9, 0.25, 1.04);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Prevent accidental text selection & mobile callouts on interactive / menu UI */
+button,
+.chip,
+.power-btn,
+.icon-btn,
+.tile-btn,
+.btn-primary,
+.btn-tonal,
+.btn-danger,
+.btn-pill-sm,
+.pass-eye-btn,
+.app-tile,
+.top-bar,
+.hero,
+.filter-bar,
+.reorder-bar,
+.lock-banner,
+.sheet-card,
+.sheet-head,
+.sheet-section-label,
+.mono-pill,
+.status-pill,
+.empty-state {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button svg,
+button img,
+.power-btn span,
+.chip span,
+.tile-btn span {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Keep form inputs and diagnostic copy selectable */
+input,
+textarea,
+code,
+.form-error {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* Sliding Filter Bar Pill Indicator */
+.filter-bar {
+  position: relative;
+  scroll-behavior: smooth;
+}
+
+.filter-pill-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-container);
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, width;
+  transition:
+    transform 320ms var(--ease-expressive),
+    width 320ms var(--ease-expressive),
+    opacity 160ms ease;
+}
+
+.filter-pill-indicator.is-ready {
+  opacity: 1;
+}
+
+.filter-pill-indicator.no-transition {
+  transition: none !important;
+}
+
+.filter-bar.has-pill .chip {
+  position: relative;
+  z-index: 1;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    border-radius 140ms ease,
+    transform 140ms var(--ease-spring);
+}
+
+.filter-bar.has-pill .chip.is-active {
+  background: transparent;
+  color: var(--on-primary-container);
+}
+
+.filter-bar.has-pill .chip.is-active:hover {
+  background: transparent;
+}
+
+/* Directional Grid & Empty-State Transitions */
+.app-tile.animate-in {
+  animation: tileEnterUp 300ms var(--ease-spring) both;
+}
+
+.app-tile.slide-from-right,
+.empty-state.slide-from-right {
+  animation: slideFromRight 280ms var(--ease-spring) both;
+}
+
+.app-tile.slide-from-left,
+.empty-state.slide-from-left {
+  animation: slideFromLeft 280ms var(--ease-spring) both;
+}
+
+.empty-state.animate-in {
+  animation: tileEnterUp 280ms var(--ease-spring) both;
+}
+
+@keyframes tileEnterUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes slideFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(22px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes slideFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-22px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+/* Subtle Desktop Tile Hover Lift & Running Pulse */
+@media (hover: hover) and (pointer: fine) {
+  .app-grid:not(.is-reordering) .app-tile {
+    transition:
+      background-color 200ms ease,
+      border-radius 200ms ease,
+      opacity 150ms ease,
+      transform 220ms var(--ease-spring),
+      box-shadow 220ms ease;
+  }
+
+  .app-grid:not(.is-reordering) .app-tile:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.app-tile.is-running .status-dot {
+  animation: livePulse 2.4s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.84);
+  }
+}
+
+/* Deck Entrance Stagger */
+.deck-view.deck-enter .top-bar {
+  animation: deckFadeDown 260ms var(--ease-spring) both;
+}
+
+.deck-view.deck-enter .hero {
+  animation: deckFadeDown 280ms var(--ease-spring) 40ms both;
+}
+
+.deck-view.deck-enter .filter-bar {
+  animation: deckFadeDown 280ms var(--ease-spring) 75ms both;
+}
+
+@keyframes deckFadeDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Banner Entrance (Lock Banner & Reorder Bar) */
+.banner-enter {
+  animation: bannerReveal 260ms var(--ease-spring) both;
+}
+
+@keyframes bannerReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Refresh Icon Spin */
+.icon-btn.is-spinning svg {
+  animation: spinOnce 520ms var(--ease-spring);
+}
+
+@keyframes spinOnce {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Animated Modal Bottom Sheets */
+.sheet-backdrop {
+  opacity: 0;
+  transition: opacity 210ms ease;
+}
+
+.sheet-backdrop.is-open {
+  opacity: 1;
+}
+
+.sheet-backdrop.is-closing {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 165ms ease;
+}
+
+.sheet-backdrop .sheet-card {
+  opacity: 0;
+  transform: translateY(28px) scale(0.98);
+  transition:
+    transform 300ms var(--ease-expressive),
+    opacity 200ms ease;
+}
+
+@media (min-width: 640px) {
+  .sheet-backdrop .sheet-card {
+    transform: translateY(14px) scale(0.95);
+  }
+}
+
+.sheet-backdrop.is-open .sheet-card {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.sheet-backdrop.is-closing .sheet-card {
+  opacity: 0;
+  transform: translateY(20px) scale(0.97);
+  transition:
+    transform 165ms var(--ease-exit),
+    opacity 150ms ease;
+}
+
+.sheet-backdrop.is-open .power-btn {
+  animation: sheetItemIn 260ms var(--ease-spring) both;
+}
+
+.sheet-backdrop.is-open .power-btn:nth-child(2) { animation-delay: 22ms; }
+.sheet-backdrop.is-open .power-btn:nth-child(3) { animation-delay: 44ms; }
+.sheet-backdrop.is-open .power-btn:nth-child(4) { animation-delay: 66ms; }
+.sheet-backdrop.is-open .power-btn:nth-child(5) { animation-delay: 88ms; }
+.sheet-backdrop.is-open .power-btn:nth-child(6) { animation-delay: 110ms; }
+
+@keyframes sheetItemIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Confirm Sheet Step 2 Bump */
+.sheet-card.is-step-bump {
+  animation: stepBump 240ms var(--ease-expressive);
+}
+
+@keyframes stepBump {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.975); }
+  100% { transform: scale(1); }
+}
+
+/* Animated Toast */
+.toast {
+  opacity: 0;
+  transform: translate(-50%, 16px) scale(0.94);
+  transition:
+    opacity 190ms ease,
+    transform 280ms var(--ease-expressive);
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+/* Reorder Drag Ghost Lift */
+.drag-ghost {
+  animation: dragLift 180ms var(--ease-spring) both;
+}
+
+@keyframes dragLift {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}

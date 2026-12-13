@@ -1,5 +1,6 @@
 import { CATEGORY_LABELS, CATEGORY_SHAPES, ICONS } from '/icons.js';
 import { createLauncherController } from '/launcher.js';
+import { renderFilterChips, showAnimatedToast, syncFilterPill, triggerOnceClass, updateActivityBar } from '/motion.js';
 import { createPowerController } from '/power.js';
 import { runThemeReveal } from '/theme-reveal.js';
 import { isWebAuthnSupported, loginWithPasskey } from '/webauthn.js';
@@ -13,9 +14,11 @@ const state = {
   failedIcons: new Set(),
   reordering: false,
   activeFilter: 'all',
+  filterKeys: [],
+  filterSlideDir: 0,
   pollIntervalMs: 4000,
   pollTimer: null,
-  toastTimer: null,
+  toastTimers: { show: null, hide: null },
   hasRenderedOnce: false,
   lastFilterSig: '',
   lastGridSig: '',
@@ -29,12 +32,7 @@ const state = {
 const $ = (id) => document.getElementById(id);
 
 function showToast(message, isError = false) {
-  const el = $('toast');
-  el.textContent = message;
-  el.classList.toggle('is-error', isError);
-  el.hidden = false;
-  clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
+  showAnimatedToast($('toast'), message, isError, state.toastTimers);
 }
 
 function haptic(ms = 12) {
@@ -135,16 +133,10 @@ function renderHero() {
   else if (running === 1) headline.textContent = '1 app awake';
   else headline.textContent = `${running} apps awake`;
 
-  const bar = $('activity-bar');
-  if (total === 0) { bar.innerHTML = ''; return; }
-  const idle = total - running;
-  const segs = [];
-  if (running > 0) segs.push(`<span class="activity-seg is-live" style="flex:${running}"></span>`);
-  if (idle > 0) segs.push(`<span class="activity-seg is-idle" style="flex:${idle}"></span>`);
-  bar.innerHTML = segs.join('');
+  updateActivityBar($('activity-bar'), running, total);
 }
 
-function renderFilters() {
+function renderFilters(scrollActive = false) {
   const bar = $('filter-bar');
   if (state.reordering) {
     bar.hidden = true;
@@ -155,22 +147,18 @@ function renderFilters() {
   if (categories.length <= 1 && state.apps.length <= 4) {
     bar.hidden = true;
     state.lastFilterSig = '';
+    state.filterKeys = [];
     return;
   }
   const filters = ['all', 'running', ...categories];
+  state.filterKeys = filters;
   if (!filters.includes(state.activeFilter)) state.activeFilter = 'all';
-  const sig = `${state.activeFilter}|${filters.join(',')}`;
-  if (sig === state.lastFilterSig) return;
-  state.lastFilterSig = sig;
+
+  const keysSig = filters.join(',');
+  const rebuilt = keysSig !== state.lastFilterSig;
+  state.lastFilterSig = keysSig;
   bar.hidden = false;
-  bar.innerHTML = filters
-    .map((key) => {
-      const label = escapeHtml(CATEGORY_LABELS[key] || key);
-      const safeKey = escapeHtml(key);
-      const isActive = key === state.activeFilter;
-      return `<button type="button" class="chip${isActive ? ' is-active' : ''}" data-filter="${safeKey}" aria-pressed="${isActive}">${label}</button>`;
-    })
-    .join('');
+  renderFilterChips(bar, filters, state.activeFilter, CATEGORY_LABELS, escapeHtml, { rebuilt, scrollActive });
 }
 
 function getFilteredApps() {
@@ -191,9 +179,9 @@ function attachLogoErrorHandlers(container) {
   }
 }
 
-function renderGrid() {
+function renderGrid(scrollActiveFilter = false) {
   renderHero();
-  renderFilters();
+  renderFilters(scrollActiveFilter);
 
   const items = getFilteredApps();
   const sig = JSON.stringify({
@@ -208,10 +196,22 @@ function renderGrid() {
   const grid = $('app-grid');
   grid.classList.toggle('is-reordering', state.reordering);
   const empty = $('empty-state');
-  if (items.length === 0) { grid.innerHTML = ''; empty.hidden = false; return; }
-  empty.hidden = true;
+  const slideDir = state.filterSlideDir;
+  state.filterSlideDir = 0;
 
-  const shouldAnimate = !state.hasRenderedOnce;
+  let animName = '';
+  if (!state.hasRenderedOnce) animName = 'animate-in';
+  else if (slideDir > 0) animName = 'slide-from-right';
+  else if (slideDir < 0) animName = 'slide-from-left';
+
+  if (items.length === 0) {
+    grid.innerHTML = '';
+    empty.hidden = false;
+    state.hasRenderedOnce = true;
+    if (animName) triggerOnceClass(empty, animName, 320);
+    return;
+  }
+  empty.hidden = true;
   state.hasRenderedOnce = true;
 
   grid.innerHTML = items
@@ -219,9 +219,9 @@ function renderGrid() {
       const isBusy = state.busyIds.has(app.id);
       const runClass = app.running ? ' is-running' : '';
       const busyClass = isBusy ? ' is-busy' : '';
-      const animClass = shouldAnimate ? ' animate-in' : '';
-      const delayMs = Math.min(index * 30, 120);
-      const animStyle = shouldAnimate ? ` style="animation-delay:${delayMs}ms"` : '';
+      const animClass = animName ? ` ${animName}` : '';
+      const delayMs = Math.min(index * 24, 144);
+      const animStyle = animName ? ` style="animation-delay:${delayMs}ms"` : '';
       const statusLabel = app.running ? 'Running' : 'Idle';
       const catLabel = CATEGORY_LABELS[app.category] || app.category;
       const safeId = escapeHtml(app.id);
@@ -327,6 +327,7 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permi
   if (isAuth) {
     state.hasRenderedOnce = false;
     state.lastGridSig = '';
+    triggerOnceClass($('deck-view'), 'deck-enter', 420);
     refreshApps().then(() => startPolling());
   } else if (
     canBioLogin &&
@@ -349,7 +350,11 @@ async function refreshApps() {
     state.system = data.system || state.system;
     if (data.permissions) state.permissions = data.permissions;
     state.pollIntervalMs = data.pollIntervalMs || 4000;
-    $('lock-banner').hidden = !(state.system.locked && state.permissions.unlock);
+    const banner = $('lock-banner');
+    const shouldShowLock = Boolean(state.system.locked && state.permissions.unlock);
+    const wasHidden = banner.hidden;
+    banner.hidden = !shouldShowLock;
+    if (shouldShowLock && wasHidden) triggerOnceClass(banner, 'banner-enter', 300);
     power.syncSheetState();
     renderGrid();
   } catch (err) {
@@ -431,16 +436,28 @@ function bindEvents() {
   power.bind();
   launcher.bind();
 
-  $('refresh-btn').addEventListener('click', () => { haptic(10); refreshApps(); });
+  $('refresh-btn').addEventListener('click', () => {
+    haptic(10);
+    triggerOnceClass($('refresh-btn'), 'is-spinning', 540);
+    refreshApps();
+  });
   $('theme-btn').addEventListener('click', toggleTheme);
 
   $('filter-bar').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-filter]');
     if (!btn) return;
-    state.activeFilter = btn.dataset.filter;
+    const nextFilter = btn.dataset.filter;
+    if (nextFilter === state.activeFilter) return;
+    const prevIdx = state.filterKeys.indexOf(state.activeFilter);
+    const nextIdx = state.filterKeys.indexOf(nextFilter);
+    state.filterSlideDir = nextIdx >= prevIdx ? 1 : -1;
+    state.activeFilter = nextFilter;
     haptic(8);
-    renderGrid();
+    renderGrid(true);
   });
+
+  window.addEventListener('resize', () => syncFilterPill($('filter-bar'), { immediate: true }));
+  document.fonts?.ready?.then(() => syncFilterPill($('filter-bar'), { immediate: true }));
 
   window.addEventListener('pageshow', () => { $('login-submit').disabled = false; });
 

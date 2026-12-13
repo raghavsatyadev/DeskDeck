@@ -1,3 +1,4 @@
+import { closeAnimatedSheet, openAnimatedSheet, triggerOnceClass } from '/motion.js';
 import { registerPasskey } from '/webauthn.js';
 
 const LOCAL_PASSKEY_KEY = 'deskdeck_passkey_id';
@@ -54,27 +55,38 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
 
   function closeAllSheets() {
     clearTimeout(stepCooldownTimer);
-    $('power-sheet').hidden = true;
-    $('confirm-sheet').hidden = true;
-    $('pin-sheet').hidden = true;
     $('confirm-ok-btn').disabled = false;
-    setDeckInert(false);
     pendingAction = null;
     confirmStep = 1;
-    if (lastOpener && typeof lastOpener.focus === 'function') {
-      lastOpener.focus();
-      lastOpener = null;
+    const opener = lastOpener;
+    lastOpener = null;
+    const sheetIds = ['power-sheet', 'confirm-sheet', 'pin-sheet'];
+    const openEls = sheetIds.map((id) => $(id)).filter((el) => el && !el.hidden);
+    const finish = () => {
+      setDeckInert(false);
+      if (opener && typeof opener.focus === 'function') opener.focus();
+    };
+    if (openEls.length === 0) { finish(); return; }
+    let remaining = openEls.length;
+    for (const el of openEls) {
+      closeAnimatedSheet(el, () => {
+        remaining -= 1;
+        if (remaining === 0) finish();
+      });
     }
   }
 
   function openSheet(sheetId, focusElId) {
     if (!lastOpener) lastOpener = document.activeElement;
-    $('power-sheet').hidden = true;
-    $('confirm-sheet').hidden = true;
-    $('pin-sheet').hidden = true;
+    for (const id of ['power-sheet', 'confirm-sheet', 'pin-sheet']) {
+      if (id !== sheetId) {
+        const other = $(id);
+        other.classList.remove('is-open', 'is-closing');
+        other.hidden = true;
+      }
+    }
     setDeckInert(true);
-    $(sheetId).hidden = false;
-    setTimeout(() => $(focusElId)?.focus(), 40);
+    openAnimatedSheet($(sheetId), () => $(focusElId)?.focus());
   }
 
   function isThisDeviceEnrolled() {
@@ -251,6 +263,7 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
         const okBtn = $('confirm-ok-btn');
         okBtn.textContent = meta.label2;
         okBtn.disabled = true;
+        triggerOnceClass($('confirm-sheet').querySelector('.sheet-card'), 'is-step-bump', 260);
         stepCooldownTimer = setTimeout(() => { okBtn.disabled = false; }, 600);
         return;
       }
