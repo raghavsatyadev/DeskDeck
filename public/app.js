@@ -265,7 +265,12 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo) {
     state.hasRenderedOnce = false;
     state.lastGridSig = '';
     refreshApps().then(() => startPolling());
-  } else if (canBioLogin && !state.hadQueryError && !state.autoBioAttempted) {
+  } else if (
+    canBioLogin &&
+    Boolean(localStorage.getItem('deskdeck_passkey_id')) &&
+    !state.hadQueryError &&
+    !state.autoBioAttempted
+  ) {
     state.autoBioAttempted = true;
     runBiometricLogin(true);
   } else {
