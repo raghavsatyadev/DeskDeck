@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closeApp, getAppStatus, getRunningProcessMap, openApp } from './lib/apps.js';
 import { createAuthManager } from './lib/auth.js';
+import { createDiagnosticsManager } from './lib/diagnostics.js';
 import { getUserAccess, loadConfig, reorderApps } from './lib/config.js';
 import { readJsonBody, readRawBody, rejectIfCrossOriginPost, sendJson, serveStatic } from './lib/http-utils.js';
 import { getAppIconPath } from './lib/icons.js';
@@ -41,6 +42,7 @@ async function main() {
   const port = Number(process.env.DESKDECK_PORT || initialConfig.server.port || 8420);
   const allowLocalhost = initialConfig.server.allowLocalhost !== false;
   const auth = createAuthManager(AUTH_PATH);
+  const diagnostics = createDiagnosticsManager(__dirname);
   const webauthn = createWebAuthnManager(PASSKEYS_PATH);
   const httpsPort = Number(process.env.DESKDECK_HTTPS_PORT || initialConfig.server.httpsPort || 8443);
   const dashedIp = wifi.address.replaceAll('.', '-');
@@ -259,6 +261,29 @@ async function main() {
         return sendJson(res, 200, system);
       }
 
+      if (pathname === '/api/diagnostics/state' && req.method === 'GET') {
+        return sendJson(res, 200, diagnostics.getState());
+      }
+
+      if (pathname === '/api/diagnostics/logs' && req.method === 'GET') {
+        return sendJson(res, 200, { logs: diagnostics.getRedactedLogs() });
+      }
+
+      if (pathname === '/api/diagnostics/consent' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, diagnostics.setOptIn(Boolean(body.enabled)));
+      }
+
+      if (pathname === '/api/diagnostics/clear' && req.method === 'POST') {
+        diagnostics.clearAll();
+        return sendJson(res, 200, diagnostics.getState());
+      }
+
+      if (pathname === '/api/diagnostics/crash/dismiss' && req.method === 'POST') {
+        diagnostics.dismissPendingCrash();
+        return sendJson(res, 200, diagnostics.getState());
+      }
+
       if (pathname === '/api/system/power' && req.method === 'POST') {
         const body = await readJsonBody(req);
         const action = String(body.action || '');
@@ -327,6 +352,7 @@ async function main() {
 
       return sendJson(res, 404, { error: 'Not found' });
     } catch (err) {
+      diagnostics.log('E', 'http', `${req.method} ${pathname}: ${err.message}`);
       console.error(`[error] ${req.method} ${pathname}:`, err.message);
       return sendJson(res, 500, { error: err.message || 'Internal server error' });
     }

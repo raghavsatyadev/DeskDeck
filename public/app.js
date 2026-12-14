@@ -1,4 +1,5 @@
 import { CATEGORY_LABELS, CATEGORY_SHAPES, ICONS } from '/icons.js';
+import { initDiagnosticsUi } from '/diagnostics.js';
 import { createLauncherController } from '/launcher.js';
 import { renderFilterChips, showAnimatedToast, syncFilterPill, triggerOnceClass, updateActivityBar } from '/motion.js';
 import { createPowerController } from '/power.js';
@@ -436,6 +437,11 @@ function bindEvents() {
 
   power.bind();
   launcher.bind();
+  initDiagnosticsUi({
+    showToast,
+    openSheet: (el) => { el.hidden = false; },
+    closeSheet: (el) => { el.hidden = true; },
+  });
 
   $('refresh-btn').addEventListener('click', () => {
     haptic(10);

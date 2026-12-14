@@ -29,3 +29,5 @@ Thumbs.db
 /.gemini/
 /tmp/
 # <<< agent-workflow project kit <<<
+
+.diagnostics/
