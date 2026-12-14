@@ -127,7 +127,7 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
     if (/Xiaomi|Redmi|POCO|M20\d\d|22\d{4}|23\d{4}|24\d{4}/i.test(ua)) {
       return 'Tap <strong>Keep</strong> if Chrome prompts, then open <strong>Settings → Passwords &amp; security → Privacy → Encryption &amp; credentials → Install a certificate → CA certificate</strong> (or search <strong>CA certificate</strong> in Settings) and pick <code>deskdeck-ca.crt</code>.';
     }
-    return 'Android 11+ blocks one-tap browser CA installs for security. Tap <strong>Keep</strong> if Chrome prompts, open <strong>Settings</strong>, search <strong>CA certificate</strong>, tap <strong>Install anyway</strong>, and pick <code>deskdeck-ca.crt</code>.';
+    return 'Android 11+ blocks one-tap browser CA installs for security. Tap <strong>Keep</strong> if Chrome prompts, open <strong>Settings</strong>, search <strong>CA certificate</strong>, tap <strong>Install anyway</strong>, and pick <code>deskdeck-ca.crt</code>. Using Vivo, OPPO, or another brand? <a href="https://github.com/raghavsatyadev/DeskDeck/issues/new?title=Add+CA+cert+install+steps+for+%3CDevice%2FOS%3E" target="_blank" rel="noopener noreferrer">Share your exact steps</a> so we can add your device.';
   }
 
   function openHttpsSetupSheet() {

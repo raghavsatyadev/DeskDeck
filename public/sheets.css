@@ -259,6 +259,11 @@
   color: var(--ink-muted);
 }
 
+.https-step-copy a {
+  color: var(--primary);
+  font-weight: 600;
+}
+
 .https-domain-pill {
   align-self: flex-start;
   max-width: 100%;

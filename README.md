@@ -29,11 +29,15 @@ Help me install and configure DeskDeck on this Windows PC and my Android phone: 
 4. After I approve, follow skills/deskdeck-install/SKILL.md to:
    - Ask me for the login username(s) and password(s) I want, and run npm run set-auth for each.
    - Discover my installed or running desktop apps and help me wire the ones I want into config.json.
-   - Build win/DeskHelper.exe (npm run build:helper) and generate HTTPS certificates (npm run setup:certs).
+   - Build win/DeskHelper.exe (npm run build:helper) and generate local HTTPS certificates for my PC's
+     Wi-Fi IP (npm run setup:certs; never commit certs/ to git).
    - Ask whether I want DeskDeck to start silently with Windows (scripts/install-startup.ps1) and
      whether to add the private Wi-Fi firewall rules (scripts/setup-firewall.ps1).
-   - Install DeskDeck on my Android phone (over ADB with npm run install:android, or via manual Wi-Fi URLs)
-     with the Root CA trusted so Chrome installs the standalone PWA and Face / Fingerprint passkeys work.
+   - Install DeskDeck on my Android phone (over ADB with npm run install:android, or via the built-in
+     HTTP setup sheet) with the Root CA trusted so Chrome installs the standalone PWA and Face / Fingerprint
+     passkeys work. If my phone brand (e.g. Vivo, OPPO, OnePlus) is not in the known list, complete the
+     setup via Settings search and ask me before reporting the exact working menu path as an issue on
+     raghavsatyadev/DeskDeck.
 ```
 
 ### Manual install
@@ -49,7 +53,7 @@ npm run setup:certs
 npm start
 ```
 
-DeskDeck auto-detects your Windows Wi-Fi adapter, binds only to that Wi-Fi IPv4 address, and prints both the HTTP URL (`http://192.168.1.50:8420`) and the HTTPS `.nip.io` domain (`https://deskdeck.192-168-1-50.nip.io:8443`).
+DeskDeck auto-detects your Windows Wi-Fi adapter, binds only to that Wi-Fi IPv4 address, and prints both the HTTP URL (`http://192.168.1.50:8420`) and the HTTPS `.nip.io` domain (`https://deskdeck.192-168-1-50.nip.io:8443`). Because every PC has its own local Wi-Fi IP, `npm run setup:certs` generates a machine-local Root CA and IP-matched server certificate in `certs/` (gitignored — no static certificate is ever committed to the repo). If your PC's Wi-Fi IP changes later, re-run `npm run setup:certs` and restart DeskDeck; it reuses your local Root CA so phones stay trusted.
 
 - **Start silently with Windows:** run `.\scripts\install-startup.ps1` once as Administrator (starts even on the Windows lock screen; logs go to `tmp/deskdeck.log`). Remove it later with `.\scripts\uninstall-startup.ps1`.
 - **Phone cannot reach the PC:** run `.\scripts\setup-firewall.ps1` once as Administrator to allow ports `8420` and `8443` on `Profile Private` and `InterfaceType Wireless`.

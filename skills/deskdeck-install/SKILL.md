@@ -53,11 +53,13 @@ Use this runbook to set up DeskDeck on a **Windows PC** (server, HTTPS certs, fi
    ```powershell
    npm run build:helper
    ```
-2. Generate the local Root CA (`certs/deskdeck-ca.crt`) and `.nip.io` server certificate (`certs/server.crt`):
+2. Generate a **machine-local** Root CA (`certs/deskdeck-ca.crt` + `certs/deskdeck-ca.key`) and IP-matched `.nip.io` server certificate (`certs/server.crt`) for **this PC's own Wi-Fi IP**:
    ```powershell
    npm run setup:certs
    ```
-   Optionally trust `deskdeck-ca.crt` on Windows too (Administrator PowerShell) so desktop browsers trust `https://deskdeck.<dashed-ip>.nip.io:8443` without warnings:
+   - **Never commit static certificates to git:** `certs/` is gitignored by design. Every user's PC has a different local Wi-Fi IP, and sharing a Root CA private key in a repository would let anyone forge trusted certificates for other users' phones. Always generate certificates locally on the target PC.
+   - **If the PC's Wi-Fi IP changes later (DHCP):** re-run `npm run setup:certs` (or pass `-WifiIp <new-ip>`) and restart DeskDeck (`Restart-ScheduledTask -TaskName DeskDeck`). `setup-certs.ps1` automatically reuses the existing local `deskdeck-ca.key`/`deskdeck-ca.crt` (unless `-ForceNewCA` is passed) and re-signs `server.crt` for the new IP, so phones that already trusted `deskdeck-ca.crt` do **not** need to reinstall the CA.
+   - Optionally trust `deskdeck-ca.crt` on Windows too (Administrator PowerShell) so desktop browsers trust `https://deskdeck.<dashed-ip>.nip.io:8443` without warnings:
    ```powershell
    Import-Certificate -FilePath ".\certs\deskdeck-ca.crt" -CertStoreLocation "Cert:\LocalMachine\Root"
    ```
@@ -136,6 +138,19 @@ DeskDeck serves its own CA certificate and guided setup sheet directly on the pl
    - **Xiaomi / HyperOS / Samsung One UI:** **Settings** → search **CA certificate** (or **Other security settings → Install from device storage → CA certificate**) → confirm PIN/biometrics → pick `deskdeck-ca.crt`.
 5. Return to Chrome and tap **Open Trusted HTTPS Deck** (`https://deskdeck.<dashed-ip>.nip.io:8443`) right inside the sheet.
 6. Tap Chrome's **Menu (⋮) → Install and create shortcut** (or **Add to Home screen**) **→ Install**, then sign in and enable **Face / Fingerprint** under **PC Controls**.
+
+### Unlisted Android Devices (Vivo, OPPO, OnePlus, Realme, Motorola, etc.)
+
+Known tested CA-install paths are **Stock Android / Pixel**, **Samsung One UI**, **Xiaomi HyperOS / MIUI**, and **iOS / iPadOS**. If the user's phone is an unlisted OEM (such as Vivo FuntouchOS/OriginOS, OPPO ColorOS, OnePlus OxygenOS, Realme UI, Nothing OS, etc.):
+
+1. Complete the CA certificate installation using Android Settings search (`CA certificate`) — or ADB (`adb shell am start -a android.settings.SECURITY_SETTINGS`) — and note every exact Settings screen/menu label that worked on that device.
+2. Once DeskDeck loads securely over `https://deskdeck.<dashed-ip>.nip.io:8443` and installs in Chrome, ask the user if they want you to report the exact working steps as a GitHub issue on **`https://github.com/raghavsatyadev/DeskDeck/issues/new`** so we can add their device to DeskDeck's built-in guide (`public/power.js` and `skills/deskdeck-install/SKILL.md`):
+   ```powershell
+   gh issue create --repo raghavsatyadev/DeskDeck `
+     --title "Add CA cert install steps for <Brand Model / OS Skin Version>" `
+     --body "Device: <Brand Model>`nOS / Skin: <Android version + OEM skin version>`nExact CA install path: Settings -> ..."
+   ```
+   *(If `gh` is not installed or the user prefers to submit manually, give them the exact pre-filled steps to paste into `https://github.com/raghavsatyadev/DeskDeck/issues/new`. Never include personal LAN IPs, usernames, passwords, or `.crt`/`.key` files in the issue.)*
 
 ---
 
