@@ -184,6 +184,26 @@ body {
 }
 
 .icon-btn:hover { background: var(--surface-high); }
+
+/* Sun / Moon theme toggle: both glyphs share one grid cell and morph (rotate + scale + fade).
+   Same convention as AppKit's ExpressiveThemeToggleButton: the icon shows the current theme
+   (moon while dark, sun while light); the label names the theme a tap switches to. */
+#theme-btn > svg {
+  grid-area: 1 / 1;
+  transition:
+    transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    opacity 200ms ease;
+}
+:root[data-theme='dark'] #theme-icon-sun,
+:root[data-theme='light'] #theme-icon-moon {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+  pointer-events: none;
+}
+#theme-btn:hover > svg { transform: rotate(14deg); }
+@media (prefers-reduced-motion: reduce) {
+  #theme-btn > svg { transition: opacity 120ms linear; }
+}
 .icon-btn:active { transform: scale(0.95); border-radius: 12px; }
 
 /* Open-Canvas Hero */
@@ -361,12 +381,6 @@ body {
 }
 
 .app-tile.is-running .status-pill { background: rgba(255, 255, 255, 0.45); color: var(--on-live-container); }
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .app-tile.is-running .status-pill {
-    background: rgba(0, 0, 0, 0.24);
-  }
-}
 
 :root[data-theme='dark'] .app-tile.is-running .status-pill { background: rgba(0, 0, 0, 0.24); }
 

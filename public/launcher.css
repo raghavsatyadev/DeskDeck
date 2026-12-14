@@ -15,12 +15,6 @@
     background: rgba(255, 255, 255, 0.28);
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme='light']) .app-tile.is-running .tile-icon-box {
-      background: rgba(0, 0, 0, 0.22);
-    }
-  }
-
   :root[data-theme='dark'] .app-tile.is-running .tile-icon-box {
     background: rgba(0, 0, 0, 0.22);
   }

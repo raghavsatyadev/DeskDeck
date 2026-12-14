@@ -70,71 +70,7 @@
   --radius-pill: 999px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
-    /* Hue-Tinted Deep Dusk Canvas (OKLCH L 0.14 -> 0.25, zero #000 pits) */
-    --bg: #14131a;
-    --surface-lowest: #100f15;
-    --surface-low: #1c1a24;
-    --surface: #23202d;
-    --surface-high: #2d293a;
-    --ink: #f2eef8;
-    --ink-muted: #b0a8be;
-
-    --primary: #cbb6ff;
-    --primary-hover: #dacaff;
-    --on-primary: #291361;
-    --primary-container: #392869;
-    --on-primary-container: #ece3ff;
-    --on-primary-container-muted: #c6b6e8;
-
-    --live-container: #163827;
-    --on-live-container: #9be8be;
-    --on-live-muted: #74ba95;
-    --live-dot: #58d994;
-
-    --danger-container: #451e1d;
-    --on-danger-container: #ffb7b2;
-    --danger-solid: #ef7870;
-    --on-danger-solid: #3b0807;
-
-    /* Semantic Multi-Hue Dark Containers (matched OKLCH L ~0.24) */
-    --cat-browser-bg: #1c2f46;
-    --cat-browser-fg: #9cc6f8;
-    --cat-browser-muted: #769cc9;
-
-    --cat-dev-bg: #3b2916;
-    --cat-dev-fg: #f6bd78;
-    --cat-dev-muted: #c7985d;
-
-    --cat-chat-bg: #173626;
-    --cat-chat-fg: #8adba9;
-    --cat-chat-muted: #67ad82;
-
-    --cat-media-bg: #341e3e;
-    --cat-media-fg: #dfaef2;
-    --cat-media-muted: #b386c4;
-
-    --cat-work-bg: #372d16;
-    --cat-work-fg: #ead084;
-    --cat-work-muted: #bca666;
-
-    --cat-games-bg: #3d1d29;
-    --cat-games-fg: #f7a6be;
-    --cat-games-muted: #c97f96;
-
-    --cat-utility-bg: #2a2730;
-    --cat-utility-fg: #d4cddc;
-    --cat-utility-muted: #a49cb0;
-
-    --sheen-a: rgba(186, 154, 255, 0.16);
-    --sheen-b: rgba(126, 206, 178, 0.09);
-
-    --grad: -25;
-  }
-}
-
+/* Strictly Dark / Light: no system fallback. index.html defaults <html data-theme="dark">. */
 :root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #14131a;
@@ -160,7 +96,7 @@
   --danger-container: #451e1d;
   --on-danger-container: #ffb7b2;
   --danger-solid: #ef7870;
-    --on-danger-solid: #3b0807;
+  --on-danger-solid: #3b0807;
 
   --cat-browser-bg: #1c2f46;
   --cat-browser-fg: #9cc6f8;
@@ -183,10 +119,10 @@
   --cat-work-muted: #bca666;
 
   --cat-games-bg: #3d1d29;
-    --cat-games-fg: #f7a6be;
-    --cat-games-muted: #c97f96;
+  --cat-games-fg: #f7a6be;
+  --cat-games-muted: #c97f96;
 
-    --cat-utility-bg: #2a2730;
+  --cat-utility-bg: #2a2730;
   --cat-utility-fg: #d4cddc;
   --cat-utility-muted: #a49cb0;
 

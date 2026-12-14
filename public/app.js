@@ -55,24 +55,28 @@ async function api(path, options = {}) {
   return data;
 }
 
+// Strictly Dark / Light: no system fallback. Unset storage means dark.
 function getEffectiveTheme() {
-  const saved = document.documentElement.dataset.theme;
-  if (saved === 'light' || saved === 'dark') return saved;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+}
+
+function themeLabel(theme) {
+  return theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
 }
 
 function syncThemeChrome() {
-  const isDark = getEffectiveTheme() === 'dark';
-  $('theme-icon-sun').hidden = !isDark;
-  $('theme-icon-moon').hidden = isDark;
-  $('theme-btn').setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+  const theme = getEffectiveTheme();
+  const btn = $('theme-btn');
+  btn.setAttribute('aria-label', themeLabel(theme));
+  btn.title = themeLabel(theme);
   const meta = $('meta-theme-color');
-  if (meta) meta.setAttribute('content', isDark ? '#14131A' : '#FAF8F5');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#14131A' : '#FAF8F5');
 }
 
 function applySavedTheme() {
-  const saved = localStorage.getItem('deskdeck_theme');
-  if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+  let saved = null;
+  try { saved = localStorage.getItem('deskdeck_theme'); } catch {}
+  document.documentElement.dataset.theme = saved === 'light' ? 'light' : 'dark';
   syncThemeChrome();
 }
 
@@ -83,10 +87,10 @@ function toggleTheme() {
     $('theme-btn'),
     (deferMeta) => {
       document.documentElement.dataset.theme = next;
-      localStorage.setItem('deskdeck_theme', next);
-      $('theme-icon-sun').hidden = next !== 'dark';
-      $('theme-icon-moon').hidden = next === 'dark';
-      $('theme-btn').setAttribute('aria-label', next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+      try { localStorage.setItem('deskdeck_theme', next); } catch {}
+      const btn = $('theme-btn');
+      btn.setAttribute('aria-label', themeLabel(next));
+      btn.title = themeLabel(next);
       if (!deferMeta) syncThemeChrome();
     },
     syncThemeChrome
