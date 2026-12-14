@@ -77,9 +77,13 @@ async function main() {
       if (!fs.existsSync(caPath)) {
         return sendJson(res, 404, { error: 'CA certificate not generated yet.' });
       }
+      const ua = String(req.headers['user-agent'] || '');
+      const disposition = /iPhone|iPad|iPod/i.test(ua)
+        ? 'inline; filename="deskdeck-ca.crt"'
+        : 'attachment; filename="deskdeck-ca.crt"';
       res.writeHead(200, {
         'Content-Type': 'application/x-x509-ca-cert',
-        'Content-Disposition': 'attachment; filename="deskdeck-ca.crt"',
+        'Content-Disposition': disposition,
         'Cache-Control': 'no-store',
       });
       fs.createReadStream(caPath).pipe(res);
@@ -136,6 +140,8 @@ async function main() {
             address: wifi.address,
             port: isHttps ? httpsPort : port,
             httpsUrl: httpsActive ? `https://${httpsDomain}:${httpsPort}` : null,
+            httpsDomain: httpsActive ? `${httpsDomain}:${httpsPort}` : null,
+            caCertUrl: fs.existsSync(path.join(CERTS_DIR, 'deskdeck-ca.crt')) ? '/deskdeck-ca.crt' : null,
             isHttps,
           },
           webauthn: {

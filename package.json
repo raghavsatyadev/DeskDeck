@@ -11,6 +11,8 @@
     "start": "node server.js",
     "set-auth": "node scripts/set-auth.js",
     "apps": "node scripts/apps.js",
-    "build:helper": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-helper.ps1"
+    "build:helper": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-helper.ps1",
+    "setup:certs": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-certs.ps1",
+    "install:android": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-android.ps1"
   }
 }

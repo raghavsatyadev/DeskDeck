@@ -39,7 +39,7 @@ if ($ForceNewCA -or !(Test-Path $caKey) -or !(Test-Path $caCrt)) {
         -subj "/CN=DeskDeck" `
         -addext "basicConstraints=critical,CA:TRUE" `
         -addext "keyUsage=critical,keyCertSign,cRLSign" `
-        -addext "nameConstraints=critical,permitted;DNS:nip.io,permitted;DNS:local,permitted;DNS:localhost,permitted;IP:192.168.0.0/255.255.0.0,permitted;IP:10.0.0.0/255.255.0.0,permitted;IP:127.0.0.0/255.0.0.0"
+        -addext "nameConstraints=critical,permitted;DNS:nip.io,permitted;DNS:local,permitted;DNS:localhost,permitted;IP:192.168.0.0/255.255.0.0,permitted;IP:10.0.0.0/255.255.0.0,permitted;IP:172.16.0.0/255.240.0.0,permitted;IP:127.0.0.0/255.0.0.0"
     if ($LASTEXITCODE -ne 0) { throw "Failed to generate Root CA" }
 }
 

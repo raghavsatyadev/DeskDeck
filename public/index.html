@@ -65,6 +65,8 @@
             <button id="login-submit" type="submit" class="btn-primary btn-full">Unlock Deck</button>
             <button id="bio-login-btn" type="button" class="btn-tonal btn-full" hidden>Unlock with Face / Fingerprint</button>
           </form>
+
+          <button id="http-setup-btn" type="button" class="btn-tonal btn-full" hidden>Install HTTPS certificate &amp; app</button>
         </div>
       </section>
 
@@ -206,6 +208,38 @@
             </div>
             <button id="pin-submit-btn" type="submit" class="btn-primary btn-full">Unlock PC</button>
           </form>
+        </div>
+      </div>
+
+      <!-- Trusted HTTPS & CA Certificate Setup Sheet -->
+      <div id="https-sheet" class="sheet-backdrop" hidden>
+        <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="https-sheet-title">
+          <div class="sheet-head">
+            <h2 id="https-sheet-title" class="sheet-title">Install Trusted HTTPS</h2>
+            <button id="https-close-btn" type="button" class="icon-btn" aria-label="Close">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <p class="sheet-copy">Trust DeskDeck’s local Wi-Fi certificate once to install the standalone app and unlock with Face or Fingerprint.</p>
+          <div class="https-steps">
+            <a id="https-download-ca-btn" href="/deskdeck-ca.crt" download="deskdeck-ca.crt" class="power-btn power-btn-row power-btn-primary https-link-btn">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>1. Download deskdeck-ca.crt</span>
+            </a>
+            <div class="https-step-box">
+              <div class="https-step-head">
+                <span class="https-step-title">2. Install in Settings</span>
+                <button id="copy-ca-query-btn" type="button" class="https-copy-pill">Copy “CA certificate”</button>
+              </div>
+              <p id="https-device-hint" class="https-step-copy">Tap <strong>Keep</strong> if Chrome prompts, then open <strong>Settings</strong>, search <strong>CA certificate</strong>, tap <strong>Install anyway</strong>, and pick <code>deskdeck-ca.crt</code>.</p>
+            </div>
+            <div class="https-step-box">
+              <span class="https-step-title">3. Open trusted domain &amp; Install app</span>
+              <p class="https-step-copy">In Chrome, tap <strong>⋮ → Install and create shortcut</strong> (or <strong>Add to Home screen</strong>) → <strong>Install</strong>.</p>
+              <span id="https-domain-pill" class="mono-pill https-domain-pill">deskdeck.nip.io:8443</span>
+              <a id="https-open-domain-btn" href="#" class="btn-primary btn-full https-cta-link">Open Trusted HTTPS Deck</a>
+            </div>
+          </div>
         </div>
       </div>
 

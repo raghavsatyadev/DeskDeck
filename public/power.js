@@ -48,9 +48,13 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
   let stepCooldownTimer = null;
   let lastOpener = null;
 
+  const SHEET_IDS = ['power-sheet', 'confirm-sheet', 'pin-sheet', 'https-sheet'];
+
   function setDeckInert(isInert) {
     const deck = $('deck-view');
     if (deck) deck.inert = isInert;
+    const login = $('login-view');
+    if (login) login.inert = isInert;
   }
 
   function closeAllSheets() {
@@ -60,8 +64,7 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
     confirmStep = 1;
     const opener = lastOpener;
     lastOpener = null;
-    const sheetIds = ['power-sheet', 'confirm-sheet', 'pin-sheet'];
-    const openEls = sheetIds.map((id) => $(id)).filter((el) => el && !el.hidden);
+    const openEls = SHEET_IDS.map((id) => $(id)).filter((el) => el && !el.hidden);
     const finish = () => {
       setDeckInert(false);
       if (opener && typeof opener.focus === 'function') opener.focus();
@@ -78,15 +81,72 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
 
   function openSheet(sheetId, focusElId) {
     if (!lastOpener) lastOpener = document.activeElement;
-    for (const id of ['power-sheet', 'confirm-sheet', 'pin-sheet']) {
+    for (const id of SHEET_IDS) {
       if (id !== sheetId) {
         const other = $(id);
-        other.classList.remove('is-open', 'is-closing');
-        other.hidden = true;
+        if (other) {
+          other.classList.remove('is-open', 'is-closing');
+          other.hidden = true;
+        }
       }
     }
     setDeckInert(true);
     openAnimatedSheet($(sheetId), () => $(focusElId)?.focus());
+  }
+
+  function copyPlainText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise((resolve, reject) => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      if (ok) resolve();
+      else reject(new Error('Copy not supported'));
+    });
+  }
+
+  function detectCaHintHtml() {
+    const ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua)) {
+      return 'Allow the profile download, install it under <strong>Settings → Profile Downloaded</strong>, then enable trust under <strong>Settings → General → About → Certificate Trust Settings</strong>.';
+    }
+    if (/Pixel/i.test(ua)) {
+      return 'Tap <strong>Keep</strong> if Chrome prompts, then open <strong>Settings → Security &amp; privacy → More security &amp; privacy → Encryption &amp; credentials → Install a certificate → CA certificate → Install anyway</strong> and pick <code>deskdeck-ca.crt</code>.';
+    }
+    if (/SM-|Samsung/i.test(ua)) {
+      return 'Tap <strong>Keep</strong> if Chrome prompts, then open <strong>Settings → Security and privacy → Other security settings → Install from device storage → CA certificate → Install anyway</strong> and pick <code>deskdeck-ca.crt</code>.';
+    }
+    if (/Xiaomi|Redmi|POCO|M20\d\d|22\d{4}|23\d{4}|24\d{4}/i.test(ua)) {
+      return 'Tap <strong>Keep</strong> if Chrome prompts, then open <strong>Settings → Passwords &amp; security → Privacy → Encryption &amp; credentials → Install a certificate → CA certificate</strong> (or search <strong>CA certificate</strong> in Settings) and pick <code>deskdeck-ca.crt</code>.';
+    }
+    return 'Android 11+ blocks one-tap browser CA installs for security. Tap <strong>Keep</strong> if Chrome prompts, open <strong>Settings</strong>, search <strong>CA certificate</strong>, tap <strong>Install anyway</strong>, and pick <code>deskdeck-ca.crt</code>.';
+  }
+
+  function openHttpsSetupSheet() {
+    const httpsUrl = state.wifiInfo?.httpsUrl;
+    if (!httpsUrl) return;
+    const domainLabel = state.wifiInfo?.httpsDomain || httpsUrl.replace(/^https?:\/\//, '');
+    $('https-domain-pill').textContent = domainLabel;
+    $('https-open-domain-btn').href = httpsUrl;
+    const dlBtn = $('https-download-ca-btn');
+    if (state.wifiInfo?.caCertUrl) dlBtn.href = state.wifiInfo.caCertUrl;
+    if (/iPhone|iPad|iPod/i.test(navigator.userAgent || '')) {
+      dlBtn.removeAttribute('download');
+      $('copy-ca-query-btn').hidden = true;
+    } else {
+      dlBtn.setAttribute('download', 'deskdeck-ca.crt');
+      $('copy-ca-query-btn').hidden = false;
+    }
+    $('https-device-hint').innerHTML = detectCaHintHtml();
+    openSheet('https-sheet', 'https-download-ca-btn');
   }
 
   function isThisDeviceEnrolled() {
@@ -135,7 +195,7 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
       btn.classList.remove('power-btn-primary');
       btn.disabled = true;
     } else if (!state.webauthn.available && state.wifiInfo?.httpsUrl) {
-      label.textContent = 'Open HTTPS to enable Face / Fingerprint';
+      label.textContent = 'Install HTTPS for Face / Fingerprint';
       btn.classList.remove('power-btn-enabled', 'power-btn-primary');
       btn.disabled = false;
     } else {
@@ -197,10 +257,24 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
     $('power-close-btn').addEventListener('click', closeAllSheets);
     $('confirm-cancel-btn').addEventListener('click', closeAllSheets);
     $('pin-close-btn').addEventListener('click', closeAllSheets);
+    $('https-close-btn').addEventListener('click', closeAllSheets);
     $('banner-unlock-btn').addEventListener('click', openPinSheet);
+    $('http-setup-btn')?.addEventListener('click', () => {
+      haptic(10);
+      openHttpsSetupSheet();
+    });
+    $('copy-ca-query-btn')?.addEventListener('click', async () => {
+      haptic(10);
+      try {
+        await copyPlainText('CA certificate');
+        showToast('Copied “CA certificate” — paste in Settings search');
+      } catch {
+        showToast('Search “CA certificate” in Settings');
+      }
+    });
 
-    for (const id of ['power-sheet', 'confirm-sheet', 'pin-sheet']) {
-      $(id).addEventListener('click', (e) => { if (e.target === $(id)) closeAllSheets(); });
+    for (const id of SHEET_IDS) {
+      $(id)?.addEventListener('click', (e) => { if (e.target === $(id)) closeAllSheets(); });
     }
 
     $('power-sheet').addEventListener('click', async (e) => {
@@ -211,9 +285,8 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
       if (action === 'lock') { executeAction('lock'); return; }
       if (action === 'enroll-bio') {
         if (!state.webauthn.available && state.wifiInfo?.httpsUrl) {
-          closeAllSheets();
-          showToast('Opening HTTPS for Face / Fingerprint…');
-          window.location.href = state.wifiInfo.httpsUrl;
+          haptic(10);
+          openHttpsSetupSheet();
           return;
         }
         btn.disabled = true;

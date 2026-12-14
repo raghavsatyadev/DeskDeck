@@ -199,5 +199,78 @@
   margin: 0;
   color: var(--ink-muted);
   font-size: 0.92rem;
+  line-height: 1.45;
 }
 .masked-pin { -webkit-text-security: disc; }
+
+.https-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.https-link-btn {
+  text-decoration: none;
+}
+
+.https-step-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.https-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.https-step-title {
+  font-size: 0.9rem;
+  font-weight: 640;
+  color: var(--ink);
+}
+
+.https-copy-pill {
+  min-height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--surface-low);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.https-copy-pill:active { transform: scale(0.96); }
+
+.https-step-copy {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.https-domain-pill {
+  align-self: flex-start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.https-cta-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  margin-top: 2px;
+}

@@ -321,6 +321,7 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permi
 
   const canBioLogin = !isAuth && isWebAuthnSupported() && state.webauthn.available && state.webauthn.hasPasskeys;
   $('bio-login-btn').hidden = !canBioLogin;
+  $('http-setup-btn').hidden = Boolean(isAuth || !state.wifiInfo || state.wifiInfo.isHttps || !state.wifiInfo.httpsUrl);
   power.syncSheetState();
 
   stopPolling();
