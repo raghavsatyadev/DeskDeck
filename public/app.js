@@ -1,10 +1,28 @@
-import { CATEGORY_LABELS, CATEGORY_SHAPES, ICONS } from '/icons.js';
+import {
+  buildIconBoxHtml as renderIconBox,
+  renderAppTiles,
+  renderCategoryFilters,
+  renderHeroSummary,
+} from '/deck-render.js';
 import { initDiagnosticsUi } from '/diagnostics.js';
+import {
+  getFocusedApps,
+  getInitialHomeMode,
+  renderCouchBar,
+  renderFocusExpandRow,
+  renderModeBar,
+  renderPowerHomePanel,
+} from '/home-modes.js';
 import { createLauncherController } from '/launcher.js';
-import { renderFilterChips, showAnimatedToast, syncFilterPill, triggerOnceClass, updateActivityBar } from '/motion.js';
+import { showAnimatedToast, syncFilterPill, triggerOnceClass } from '/motion.js';
+import { createOnboardingController } from '/onboarding.js';
 import { createPowerController } from '/power.js';
+import { createDeviceHelpers, loadPrefs, savePrefs } from '/prefs.js';
 import { runThemeReveal } from '/theme-reveal.js';
 import { isWebAuthnSupported, loginWithPasskey } from '/webauthn.js';
+
+const prefs = loadPrefs();
+const device = createDeviceHelpers();
 
 const state = {
   authenticated: false,
@@ -14,6 +32,7 @@ const state = {
   busyIds: new Set(),
   failedIcons: new Set(),
   reordering: false,
+  homeMode: 'focus',
   activeFilter: 'all',
   filterKeys: [],
   filterSlideDir: 0,
@@ -28,6 +47,7 @@ const state = {
   webauthn: { available: false, hasPasskeys: false, credentialIds: [] },
   hadQueryError: false,
   autoBioAttempted: false,
+  forceOnboarding: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -37,6 +57,7 @@ function showToast(message, isError = false) {
 }
 
 function haptic(ms = 12) {
+  if (prefs.hapticsEnabled === false) return;
   if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms);
 }
 
@@ -97,173 +118,90 @@ function toggleTheme() {
   );
 }
 
-function escapeHtml(str) {
-  return String(str)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
-}
-
-function shapeBadgeHtml(category, iconKey) {
-  const safeCat = escapeHtml(category);
-  const shapePath = CATEGORY_SHAPES[category] || CATEGORY_SHAPES.utility;
-  const glyphPaths = ICONS[iconKey] || ICONS.app;
-  return `
-    <div class="shape-badge" data-cat="${safeCat}">
-      <svg class="shape-bg" viewBox="0 0 48 48" aria-hidden="true"><path d="${shapePath}"/></svg>
-      <svg class="shape-glyph" aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${glyphPaths}</svg>
-    </div>
-  `;
-}
-
 function buildIconBoxHtml(app, innerOnly = false) {
-  const safeId = escapeHtml(app.id);
-  const hasRealLogo = !state.failedIcons.has(app.id);
-  const imgHtml = hasRealLogo
-    ? `<img class="app-logo-img" src="/api/apps/${encodeURIComponent(app.id)}/icon" alt="" loading="lazy" data-icon-id="${safeId}" />`
-    : '';
-  const inner = `${imgHtml}${shapeBadgeHtml(app.category, app.icon)}<span class="live-dot" aria-hidden="true"></span>`;
-  if (innerOnly) return inner;
-  return `<div class="tile-icon-box${hasRealLogo ? ' has-logo' : ''}">${inner}</div>`;
-}
-
-function renderHero() {
-  const total = state.apps.length;
-  const running = state.apps.filter((a) => a.running).length;
-  const headline = $('hero-headline');
-
-  if (total === 0) headline.textContent = 'No apps wired';
-  else if (running === 0) headline.textContent = 'Desk is quiet';
-  else if (running === 1) headline.textContent = '1 app awake';
-  else headline.textContent = `${running} apps awake`;
-
-  updateActivityBar($('activity-bar'), running, total);
-}
-
-function renderFilters(scrollActive = false) {
-  const bar = $('filter-bar');
-  if (state.reordering) {
-    bar.hidden = true;
-    state.lastFilterSig = '';
-    return;
-  }
-  const categories = [...new Set(state.apps.map((a) => a.category))];
-  if (categories.length <= 1 && state.apps.length <= 4) {
-    bar.hidden = true;
-    state.lastFilterSig = '';
-    state.filterKeys = [];
-    return;
-  }
-  const filters = ['all', 'running', ...categories];
-  state.filterKeys = filters;
-  if (!filters.includes(state.activeFilter)) state.activeFilter = 'all';
-
-  const keysSig = filters.join(',');
-  const rebuilt = keysSig !== state.lastFilterSig;
-  state.lastFilterSig = keysSig;
-  bar.hidden = false;
-  renderFilterChips(bar, filters, state.activeFilter, CATEGORY_LABELS, escapeHtml, { rebuilt, scrollActive });
+  return renderIconBox(state, app, innerOnly);
 }
 
 function getFilteredApps() {
-  if (state.reordering || state.activeFilter === 'all') return state.apps;
+  if (state.reordering) return state.apps;
+  if (state.homeMode === 'focus') return getFocusedApps(state.apps, prefs);
+  if (state.homeMode === 'power') return getFocusedApps(state.apps, prefs).slice(0, 4);
+  if (state.activeFilter === 'all') return state.apps;
   if (state.activeFilter === 'running') return state.apps.filter((a) => a.running);
   return state.apps.filter((a) => a.category === state.activeFilter);
 }
 
-function attachLogoErrorHandlers(container) {
-  for (const img of container.querySelectorAll('img.app-logo-img')) {
-    img.addEventListener('error', () => {
-      const id = img.dataset.iconId;
-      if (id) state.failedIcons.add(id);
-      const box = img.closest('.tile-icon-box');
-      if (box) box.classList.remove('has-logo');
-      img.remove();
-    }, { once: true });
-  }
-}
-
 function renderGrid(scrollActiveFilter = false) {
-  renderHero();
-  renderFilters(scrollActiveFilter);
+  renderHeroSummary($, state, prefs);
+  renderModeBar($('mode-bar'), {
+    homeMode: state.homeMode,
+    prefs,
+    permissions: state.permissions,
+    reordering: state.reordering,
+  });
+  renderCouchBar($('couch-quick-bar'), {
+    homeMode: state.homeMode,
+    prefs,
+    permissions: state.permissions,
+    reordering: state.reordering,
+  });
+  renderPowerHomePanel($('power-home-panel'), {
+    homeMode: state.homeMode,
+    state,
+    prefs,
+    reordering: state.reordering,
+  });
+  renderCategoryFilters($, state, scrollActiveFilter);
 
   const items = getFilteredApps();
+  renderFocusExpandRow($('focus-expand-row'), {
+    homeMode: state.homeMode,
+    totalApps: state.apps.length,
+    shownApps: items.length,
+    reordering: state.reordering,
+  });
+
   const sig = JSON.stringify({
     r: state.reordering,
+    m: state.homeMode,
     f: state.activeFilter,
     b: [...state.busyIds].sort(),
     i: items.map((a) => [a.id, a.name, a.category, a.icon, a.running]),
   });
   if (sig === state.lastGridSig) return;
   state.lastGridSig = sig;
-
-  const grid = $('app-grid');
-  grid.classList.toggle('is-reordering', state.reordering);
-  const empty = $('empty-state');
-  const slideDir = state.filterSlideDir;
-  state.filterSlideDir = 0;
-
-  let animName = '';
-  if (!state.hasRenderedOnce) animName = 'animate-in';
-  else if (slideDir > 0) animName = 'slide-from-right';
-  else if (slideDir < 0) animName = 'slide-from-left';
-
-  if (items.length === 0) {
-    grid.innerHTML = '';
-    empty.hidden = false;
-    state.hasRenderedOnce = true;
-    if (animName) triggerOnceClass(empty, animName, 320);
-    return;
-  }
-  empty.hidden = true;
-  state.hasRenderedOnce = true;
-
-  grid.innerHTML = items
-    .map((app, index) => {
-      const isBusy = state.busyIds.has(app.id);
-      const runClass = app.running ? ' is-running' : '';
-      const busyClass = isBusy ? ' is-busy' : '';
-      const animClass = animName ? ` ${animName}` : '';
-      const delayMs = Math.min(index * 24, 144);
-      const animStyle = animName ? ` style="animation-delay:${delayMs}ms"` : '';
-      const statusLabel = app.running ? 'Running' : 'Idle';
-      const catLabel = CATEGORY_LABELS[app.category] || app.category;
-      const safeId = escapeHtml(app.id);
-
-      const actionBtn = app.running
-        ? `<button type="button" class="tile-btn tile-btn-close" data-action="close" data-id="${safeId}">Close</button>`
-        : `<button type="button" class="tile-btn tile-btn-open" data-action="open" data-id="${safeId}">Open</button>`;
-
-      return `
-        <article class="app-tile${runClass}${busyClass}${animClass}"${animStyle} data-app-id="${safeId}">
-          <div class="tile-head">
-            ${buildIconBoxHtml(app, false)}
-            <span class="status-pill"><span class="status-dot"></span>${statusLabel}</span>
-          </div>
-          <div class="tile-meta">
-            <h2 class="tile-name">${escapeHtml(app.name)}</h2>
-            <p class="tile-sub">${escapeHtml(catLabel)}</p>
-          </div>
-          <div class="tile-actions">${actionBtn}</div>
-        </article>
-      `;
-    })
-    .join('');
-
-  attachLogoErrorHandlers(grid);
+  renderAppTiles($, state, items);
 }
 
+const launcher = createLauncherController({
+  $, state, api, haptic, showToast, renderGrid, triggerAppAction, buildIconBoxHtml,
+});
+
 const power = createPowerController({
-  $, state, api, haptic, showToast, refreshApps,
+  $, state, api, haptic, showToast, refreshApps, prefs, device,
+  onPrefsChange: () => savePrefs(prefs),
+  onReorder: () => {
+    state.homeMode = 'all';
+    launcher.enterReorderMode();
+  },
+  onRerunOnboarding: () => onboarding.open(true),
   onSignedOut: () => {
     state.autoBioAttempted = true;
     setAuthenticated(false);
   },
 });
 
-const launcher = createLauncherController({
-  $, state, api, haptic, showToast, renderGrid, triggerAppAction, buildIconBoxHtml,
+const onboarding = createOnboardingController({
+  $, state, api, haptic, showToast, prefs, device,
+  onComplete: () => {
+    state.homeMode = getInitialHomeMode(prefs, state.permissions);
+    state.lastGridSig = '';
+    power.syncSheetState();
+    triggerOnceClass($('deck-view'), 'deck-enter', 420);
+    renderGrid();
+  },
+  onOpenHttps: () => power.openHttpsSetupSheet(),
+  onToggleTheme: toggleTheme,
 });
 
 function showPasswordForm() {
@@ -306,7 +244,12 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permi
   if (wifiInfo) state.wifiInfo = wifiInfo;
   if (webauthnInfo) state.webauthn = webauthnInfo;
   $('login-view').hidden = isAuth;
-  $('deck-view').hidden = !isAuth;
+  if (!isAuth) {
+    $('onboarding-view').hidden = true;
+    $('deck-view').hidden = true;
+  } else {
+    $('deck-view').hidden = onboarding.isActive();
+  }
 
   if (!isAuth) {
     state.apps = [];
@@ -333,8 +276,18 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permi
   if (isAuth) {
     state.hasRenderedOnce = false;
     state.lastGridSig = '';
-    triggerOnceClass($('deck-view'), 'deck-enter', 420);
-    refreshApps().then(() => startPolling());
+    state.homeMode = getInitialHomeMode(prefs, state.permissions);
+    device.setWakeLockEnabled(prefs.keepAwake);
+    refreshApps().then(() => {
+      if (state.forceOnboarding || !prefs.onboardingCompleted) {
+        state.forceOnboarding = false;
+        onboarding.open(true);
+      } else {
+        $('deck-view').hidden = false;
+        triggerOnceClass($('deck-view'), 'deck-enter', 420);
+      }
+      startPolling();
+    });
   } else if (
     canBioLogin &&
     Boolean(localStorage.getItem('deskdeck_passkey_id')) &&
@@ -441,18 +394,36 @@ function bindEvents() {
 
   power.bind();
   launcher.bind();
+  onboarding.bind();
   initDiagnosticsUi({
     showToast,
     openSheet: (el) => { el.hidden = false; },
     closeSheet: (el) => { el.hidden = true; },
   });
 
-  $('refresh-btn').addEventListener('click', () => {
-    haptic(10);
-    triggerOnceClass($('refresh-btn'), 'is-spinning', 540);
-    refreshApps();
-  });
   $('theme-btn').addEventListener('click', toggleTheme);
+
+  const handleModeClick = (e) => {
+    const btn = e.target.closest('[data-home-mode]');
+    if (!btn) return;
+    const next = btn.dataset.homeMode;
+    if (next === state.homeMode) return;
+    state.homeMode = next;
+    state.lastGridSig = '';
+    haptic(8);
+    renderGrid(true);
+  };
+  $('mode-bar')?.addEventListener('click', handleModeClick);
+  $('focus-expand-row')?.addEventListener('click', handleModeClick);
+
+  const handleHomePower = (e) => {
+    const btn = e.target.closest('[data-home-power]');
+    if (!btn) return;
+    haptic(12);
+    power.triggerPowerAction(btn.dataset.homePower);
+  };
+  $('power-home-panel')?.addEventListener('click', handleHomePower);
+  $('couch-quick-bar')?.addEventListener('click', handleHomePower);
 
   $('filter-bar').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-filter]');
@@ -479,6 +450,10 @@ function bindEvents() {
 
 function showQueryErrorIfAny() {
   const params = new URLSearchParams(window.location.search);
+  if (params.get('onboarding') === '1') {
+    state.forceOnboarding = true;
+    window.history.replaceState({}, '', '/');
+  }
   const errMsg = params.get('error');
   if (errMsg) {
     state.hadQueryError = true;

@@ -25,6 +25,8 @@
     <link rel="stylesheet" href="/sheets.css" />
     <link rel="stylesheet" href="/launcher.css" />
     <link rel="stylesheet" href="/motion.css" />
+    <link rel="stylesheet" href="/onboarding.css" />
+    <link rel="stylesheet" href="/home-modes.css" />
   </head>
   <body>
     <main id="app" class="app-shell">
@@ -71,6 +73,9 @@
         </div>
       </section>
 
+      <!-- Adaptive Onboarding View -->
+      <section id="onboarding-view" class="onboarding-view" aria-label="DeskDeck setup guide" hidden></section>
+
       <!-- Deck View -->
       <section id="deck-view" class="deck-view" hidden>
         <header class="top-bar">
@@ -80,18 +85,12 @@
           </div>
 
           <div class="top-actions">
-            <button id="reorder-btn" type="button" class="icon-btn" aria-label="Rearrange apps" title="Rearrange apps">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
-            </button>
-            <button id="power-btn" type="button" class="icon-btn" aria-label="PC controls &amp; account" title="PC controls &amp; account">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10" /><path d="M18.4 6.6a9 9 0 1 1-12.77.04" /></svg>
-            </button>
-            <button id="refresh-btn" type="button" class="icon-btn" aria-label="Refresh status" title="Refresh status">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-15 6.7L3 16" /><path d="M8 16H3v5" /></svg>
-            </button>
             <button id="theme-btn" type="button" class="icon-btn" aria-label="Switch theme" title="Switch theme">
               <svg id="theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" /></svg>
               <svg id="theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+            </button>
+            <button id="power-btn" type="button" class="icon-btn" aria-label="Controls &amp; settings" title="Controls &amp; settings">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
             </button>
           </div>
         </header>
@@ -99,7 +98,7 @@
         <section class="hero" aria-label="Deck summary">
           <div class="hero-row">
             <h1 id="hero-headline" class="hero-headline">Desk ready</h1>
-            <span class="mono-pill" id="wifi-host-pill">Wi-Fi</span>
+            <span class="hero-sub-status" id="hero-sub-status"><span class="onb-live-dot"></span><span id="hero-context-label">Quick Deck</span></span>
           </div>
           <div id="activity-bar" class="activity-bar" aria-hidden="true"></div>
         </section>
@@ -120,8 +119,13 @@
           </div>
         </section>
 
+        <nav id="mode-bar" class="mode-bar" aria-label="Home mode" hidden></nav>
+        <section id="couch-quick-bar" class="couch-quick-bar" hidden></section>
+        <section id="power-home-panel" class="power-home-panel" aria-label="PC quick controls" hidden></section>
+
         <nav id="filter-bar" class="filter-bar" aria-label="App categories" hidden></nav>
         <section id="app-grid" class="app-grid"></section>
+        <div id="focus-expand-row" class="focus-expand-row" hidden></div>
 
         <div id="empty-state" class="empty-state" hidden>
           <p class="empty-title">Nothing running here</p>
@@ -162,7 +166,32 @@
             </button>
           </div>
 
+          <p class="sheet-section-label">Deck &amp; Preferences</p>
+          <div class="power-grid">
+            <button id="drawer-reorder-btn" type="button" class="power-btn" data-drawer="reorder">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+              <span>Rearrange apps</span>
+            </button>
+            <button id="drawer-refresh-btn" type="button" class="power-btn" data-drawer="refresh">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-15 6.7L3 16" /><path d="M8 16H3v5" /></svg>
+              <span>Refresh status</span>
+            </button>
+            <label class="drawer-toggle-row">
+              <span>Keep screen awake</span>
+              <input id="drawer-wakelock-toggle" type="checkbox" class="onb-switch" />
+            </label>
+            <label class="drawer-toggle-row">
+              <span>Tactile haptics</span>
+              <input id="drawer-haptics-toggle" type="checkbox" class="onb-switch" checked />
+            </label>
+            <button id="rerun-onboarding-btn" type="button" class="power-btn power-btn-row" data-drawer="onboarding">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+              <span>Re-run Setup Guide</span>
+            </button>
+          </div>
+
           <p id="session-section-label" class="sheet-section-label">DeskDeck session</p>
+          <span class="mono-pill" id="wifi-host-pill">Wi-Fi LAN</span>
           <div class="power-grid">
             <button id="enroll-bio-btn" type="button" class="power-btn power-btn-row" data-power="enroll-bio">
               <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>

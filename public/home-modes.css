@@ -1,0 +1,94 @@
+/* Streamlined Hero Home Mode Switcher & Focused Controls */
+
+.mode-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 16px;
+  border-radius: 999px;
+  background: var(--surface-low);
+}
+
+.mode-pill {
+  min-height: 38px;
+  padding: 0 15px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  font-weight: 610;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.mode-pill.is-active {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.hero-sub-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.84rem;
+  font-weight: 560;
+  color: var(--ink-muted);
+}
+
+.power-home-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.power-hero-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 26px;
+  background: var(--surface-low);
+}
+
+.power-hero-meta { display: flex; flex-direction: column; gap: 3px; }
+.power-hero-title { margin: 0; font-size: 1.08rem; font-weight: 660; }
+.power-hero-sub { margin: 0; font-size: 0.84rem; color: var(--ink-muted); }
+
+.focus-expand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.couch-quick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: 20px;
+  background: var(--surface-low);
+}
+
+.drawer-toggle-row {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: var(--surface);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}

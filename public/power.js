@@ -42,7 +42,9 @@ const CONFIRM_COPY = {
   },
 };
 
-export function createPowerController({ $, state, api, haptic, showToast, refreshApps, onSignedOut }) {
+export function createPowerController({
+  $, state, api, haptic, showToast, refreshApps, onSignedOut, prefs, device, onPrefsChange, onReorder, onRerunOnboarding,
+}) {
   let pendingAction = null;
   let confirmStep = 1;
   let stepCooldownTimer = null;
@@ -175,7 +177,17 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
     }
 
     const titleEl = $('power-sheet-title');
-    if (titleEl) titleEl.textContent = hasAnyPcControls ? 'PC Controls' : 'Account';
+    if (titleEl) titleEl.textContent = hasAnyPcControls ? 'Controls & Settings' : 'Settings';
+
+    const wakeToggle = $('drawer-wakelock-toggle');
+    if (wakeToggle && prefs) {
+      wakeToggle.checked = Boolean(prefs.keepAwake);
+      wakeToggle.disabled = !device?.isWakeLockSupported?.();
+    }
+    const hapticsToggle = $('drawer-haptics-toggle');
+    if (hapticsToggle && prefs) {
+      hapticsToggle.checked = prefs.hapticsEnabled !== false;
+    }
 
     const sessionLabel = $('session-section-label');
     if (sessionLabel) {
@@ -247,6 +259,22 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
     }
   }
 
+  function triggerPowerAction(action) {
+    if (action === 'unlock') { openPinSheet(); return; }
+    if (action === 'lock') { executeAction('lock'); return; }
+    const meta = CONFIRM_COPY[action];
+    if (!meta) return;
+    pendingAction = action;
+    confirmStep = 1;
+    $('confirm-title').textContent = meta.title;
+    $('confirm-copy').textContent = meta.copy;
+    const okBtn = $('confirm-ok-btn');
+    okBtn.textContent = meta.label;
+    okBtn.className = meta.danger ? 'btn-danger' : 'btn-primary';
+    okBtn.disabled = false;
+    openSheet('confirm-sheet', 'confirm-cancel-btn');
+  }
+
   function bind() {
     $('power-btn').addEventListener('click', () => {
       haptic(10);
@@ -277,12 +305,36 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
       $(id)?.addEventListener('click', (e) => { if (e.target === $(id)) closeAllSheets(); });
     }
 
+    $('drawer-wakelock-toggle')?.addEventListener('change', (e) => {
+      if (!prefs) return;
+      prefs.keepAwake = e.target.checked;
+      device?.setWakeLockEnabled?.(prefs.keepAwake);
+      onPrefsChange?.();
+    });
+
+    $('drawer-haptics-toggle')?.addEventListener('change', (e) => {
+      if (!prefs) return;
+      prefs.hapticsEnabled = e.target.checked;
+      if (prefs.hapticsEnabled) haptic(10);
+      onPrefsChange?.();
+    });
+
     $('power-sheet').addEventListener('click', async (e) => {
+      const drawerBtn = e.target.closest('button[data-drawer]');
+      if (drawerBtn) {
+        const act = drawerBtn.dataset.drawer;
+        haptic(10);
+        closeAllSheets();
+        if (act === 'reorder') onReorder?.();
+        else if (act === 'refresh') { refreshApps(); showToast('Status refreshed'); }
+        else if (act === 'onboarding') onRerunOnboarding?.();
+        return;
+      }
+
       const btn = e.target.closest('button[data-power]');
       if (!btn || btn.disabled) return;
       const action = btn.dataset.power;
-      if (action === 'unlock') { openPinSheet(); return; }
-      if (action === 'lock') { executeAction('lock'); return; }
+      if (action === 'unlock' || action === 'lock') { triggerPowerAction(action); return; }
       if (action === 'enroll-bio') {
         if (!state.webauthn.available && state.wifiInfo?.httpsUrl) {
           haptic(10);
@@ -312,17 +364,7 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
         return;
       }
 
-      const meta = CONFIRM_COPY[action];
-      if (!meta) return;
-      pendingAction = action;
-      confirmStep = 1;
-      $('confirm-title').textContent = meta.title;
-      $('confirm-copy').textContent = meta.copy;
-      const okBtn = $('confirm-ok-btn');
-      okBtn.textContent = meta.label;
-      okBtn.className = meta.danger ? 'btn-danger' : 'btn-primary';
-      okBtn.disabled = false;
-      openSheet('confirm-sheet', 'confirm-cancel-btn');
+      triggerPowerAction(action);
     });
 
     $('confirm-ok-btn').addEventListener('click', () => {
@@ -369,5 +411,5 @@ export function createPowerController({ $, state, api, haptic, showToast, refres
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllSheets(); });
   }
 
-  return { bind, syncSheetState, closeAllSheets };
+  return { bind, syncSheetState, closeAllSheets, openHttpsSetupSheet, triggerPowerAction };
 }

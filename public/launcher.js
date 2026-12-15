@@ -50,7 +50,7 @@ export function createLauncherController({
     const bar = $('reorder-bar');
     bar.hidden = false;
     triggerOnceClass(bar, 'banner-enter', 300);
-    $('reorder-btn').classList.add('is-active');
+    $('reorder-btn')?.classList.add('is-active');
     state.lastGridSig = '';
     renderGrid();
     haptic(12);
@@ -65,7 +65,7 @@ export function createLauncherController({
     state.reordering = false;
     originalOrder = [];
     $('reorder-bar').hidden = true;
-    $('reorder-btn').classList.remove('is-active');
+    $('reorder-btn')?.classList.remove('is-active');
     state.lastGridSig = '';
     renderGrid();
   }
@@ -158,7 +158,7 @@ export function createLauncherController({
   }
 
   function bind() {
-    $('reorder-btn').addEventListener('click', () => {
+    $('reorder-btn')?.addEventListener('click', () => {
       if (state.reordering) exitReorderMode(true);
       else enterReorderMode();
     });
@@ -256,5 +256,5 @@ export function createLauncherController({
     });
   }
 
-  return { bind, closeAppSheet, exitReorderMode };
+  return { bind, closeAppSheet, enterReorderMode, exitReorderMode };
 }
