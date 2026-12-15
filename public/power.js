@@ -43,12 +43,13 @@ const CONFIRM_COPY = {
 };
 
 export function createPowerController({
-  $, state, api, haptic, showToast, refreshApps, onSignedOut, prefs, device, onPrefsChange, onReorder, onRerunOnboarding,
+  $, state, api, haptic, showToast, refreshApps, onSignedOut, prefs, device, onPrefsChange, onReorder, onRerunOnboarding, onToggleTheme,
 }) {
   let pendingAction = null;
   let confirmStep = 1;
   let stepCooldownTimer = null;
   let lastOpener = null;
+  let lastPingMs = null;
 
   const SHEET_IDS = ['power-sheet', 'confirm-sheet', 'pin-sheet', 'https-sheet'];
 
@@ -188,6 +189,20 @@ export function createPowerController({
     if (hapticsToggle && prefs) {
       hapticsToggle.checked = prefs.hapticsEnabled !== false;
     }
+    const isDark = document.documentElement.dataset.theme !== 'light';
+    const themeToggle = $('drawer-theme-toggle');
+    if (themeToggle) themeToggle.checked = isDark;
+    const themeSub = $('drawer-theme-sub');
+    if (themeSub) themeSub.textContent = isDark ? 'Dark' : 'Light';
+
+    const pingStatus = $('settings-ping-status');
+    if (pingStatus) {
+      const proto = state.wifiInfo?.isHttps ? 'HTTPS trusted' : 'Wi-Fi LAN';
+      const lockState = state.system?.locked ? 'PC locked' : 'Connected';
+      pingStatus.textContent = typeof lastPingMs === 'number'
+        ? `${proto} · ${lockState} · ${lastPingMs} ms`
+        : `${proto} · ${lockState}`;
+    }
 
     const sessionLabel = $('session-section-label');
     if (sessionLabel) {
@@ -304,6 +319,34 @@ export function createPowerController({
     for (const id of SHEET_IDS) {
       $(id)?.addEventListener('click', (e) => { if (e.target === $(id)) closeAllSheets(); });
     }
+
+    $('drawer-theme-toggle')?.addEventListener('change', (e) => {
+      onToggleTheme?.(e.currentTarget);
+    });
+
+    $('settings-ping-btn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const statusEl = $('settings-ping-status');
+      btn.disabled = true;
+      btn.textContent = 'Pinging…';
+      haptic(10);
+      const start = performance.now();
+      try {
+        const data = await api('/api/apps');
+        lastPingMs = Math.max(1, Math.round(performance.now() - start));
+        if (Array.isArray(data.apps)) state.apps = data.apps;
+        if (data.system) state.system = data.system;
+        syncSheetState();
+        showToast(`PC reachable (${lastPingMs} ms)`);
+      } catch (err) {
+        lastPingMs = null;
+        if (statusEl) statusEl.textContent = 'PC unreachable';
+        showToast(err.message || 'Could not reach PC', true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Ping PC';
+      }
+    });
 
     $('drawer-wakelock-toggle')?.addEventListener('change', (e) => {
       if (!prefs) return;

@@ -1,5 +1,22 @@
 import { GOAL_META } from '/prefs.js';
 import { renderGoalShowcase, renderPairingHeroSvg, renderReadySvg } from '/onboarding-visuals.js';
+import { renderQrSvg } from '/qr-svg.js';
+
+export function getLanConnectUrl(wifiInfo) {
+  if (!wifiInfo?.address) return '';
+  if (wifiInfo.isHttps && wifiInfo.httpsUrl) return wifiInfo.httpsUrl;
+  const proto = wifiInfo.isHttps ? 'https' : 'http';
+  return `${proto}://${wifiInfo.address}:${wifiInfo.port || 8420}`;
+}
+
+function isDesktopOrLocalhostView() {
+  if (typeof window === 'undefined') return false;
+  const host = (window.location.hostname || '').toLowerCase();
+  const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+  const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  const isDesktop = window.matchMedia?.('(pointer: fine)')?.matches && window.matchMedia?.('(min-width: 640px)')?.matches;
+  return isLocal || (!isMobileUa && isDesktop);
+}
 
 function esc(str) {
   return String(str || '')
@@ -150,6 +167,23 @@ export function renderBranchStep({ state, draft, latencyMs, pingBusy, motionPaus
     const wifi = state.wifiInfo || {};
     const canHttps = Boolean(wifi.isHttps);
     const hasHttpsUpgrade = Boolean(!canHttps && wifi.httpsUrl);
+    const lanUrl = getLanConnectUrl(wifi);
+    const showDesktopQr = Boolean(lanUrl && isDesktopOrLocalhostView());
+    const qrCardHtml = showDesktopQr
+      ? `
+        <div class="onb-card onb-qr-card">
+          <div class="onb-qr-frame">${renderQrSvg(lanUrl, { label: `Scan ${lanUrl} on your phone`, sizePx: 132 })}</div>
+          <div class="onb-qr-meta">
+            <div class="onb-card-title">Scan from your phone</div>
+            <p class="onb-card-copy">Open your phone camera on the same Wi-Fi to launch DeskDeck immediately.</p>
+            <div class="onb-qr-url-row">
+              <code class="onb-qr-url">${esc(lanUrl)}</code>
+              <button type="button" class="onb-pill-btn is-primary" data-onb-action="copy-lan-url">Copy URL</button>
+            </div>
+          </div>
+        </div>
+      `
+      : '';
     return `
       <div class="onb-head">
         <span class="onb-eyebrow">Step 2 of 4 · Phone ↔ PC Trust</span>
@@ -157,6 +191,7 @@ export function renderBranchStep({ state, draft, latencyMs, pingBusy, motionPaus
         <p class="onb-copy">Complete these once for instant biometric unlock and standalone app install.</p>
       </div>
       ${showcase}
+      ${qrCardHtml}
       <div class="onb-card onb-checklist">
         <div class="onb-check-row">
           <div>

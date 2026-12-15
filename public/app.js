@@ -90,6 +90,10 @@ function syncThemeChrome() {
   const btn = $('theme-btn');
   btn.setAttribute('aria-label', themeLabel(theme));
   btn.title = themeLabel(theme);
+  const drawerToggle = $('drawer-theme-toggle');
+  if (drawerToggle) drawerToggle.checked = theme === 'dark';
+  const drawerSub = $('drawer-theme-sub');
+  if (drawerSub) drawerSub.textContent = theme === 'dark' ? 'Dark' : 'Light';
   const meta = $('meta-theme-color');
   if (meta) meta.setAttribute('content', theme === 'dark' ? '#14131A' : '#FAF8F5');
 }
@@ -101,11 +105,11 @@ function applySavedTheme() {
   syncThemeChrome();
 }
 
-function toggleTheme() {
+function toggleTheme(originEl) {
   const next = getEffectiveTheme() === 'dark' ? 'light' : 'dark';
   haptic(10);
   runThemeReveal(
-    $('theme-btn'),
+    originEl instanceof Element ? originEl : $('theme-btn'),
     (deferMeta) => {
       document.documentElement.dataset.theme = next;
       try { localStorage.setItem('deskdeck_theme', next); } catch {}
@@ -174,12 +178,13 @@ function renderGrid(scrollActiveFilter = false) {
 }
 
 const launcher = createLauncherController({
-  $, state, api, haptic, showToast, renderGrid, triggerAppAction, buildIconBoxHtml,
+  $, state, api, haptic, showToast, renderGrid, triggerAppAction, buildIconBoxHtml, prefs,
 });
 
 const power = createPowerController({
   $, state, api, haptic, showToast, refreshApps, prefs, device,
   onPrefsChange: () => savePrefs(prefs),
+  onToggleTheme: toggleTheme,
   onReorder: () => {
     state.homeMode = 'all';
     launcher.enterReorderMode();

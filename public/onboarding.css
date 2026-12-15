@@ -451,3 +451,44 @@
 }
 
 .onb-next-btn { min-width: 168px; padding: 0 24px; }
+
+/* Desktop LAN QR Card */
+.onb-qr-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+}
+
+.onb-qr-frame {
+  flex-shrink: 0;
+  padding: 6px;
+  border-radius: 16px;
+  background: #ffffff;
+  line-height: 0;
+}
+
+.onb-qr-svg { display: block; border-radius: 8px; }
+.onb-qr-meta { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+
+.onb-qr-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.onb-qr-url {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .onb-qr-card { flex-direction: column; text-align: center; }
+  .onb-qr-url-row { justify-content: center; }
+}

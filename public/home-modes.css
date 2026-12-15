@@ -92,3 +92,33 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+.drawer-toggle-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drawer-toggle-sub {
+  font-size: 0.78rem;
+  font-weight: 520;
+  color: var(--ink-muted);
+}
+
+.drawer-conn-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.drawer-conn-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+}

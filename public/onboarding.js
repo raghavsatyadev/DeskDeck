@@ -1,5 +1,6 @@
 import { GOAL_META, savePrefs } from '/prefs.js';
 import {
+  getLanConnectUrl,
   renderBranchStep,
   renderEssentialsStep,
   renderGoalStep,
@@ -141,6 +142,29 @@ export function createOnboardingController({
     if (action === 'ping') {
       haptic(10);
       await runConnectionPing();
+      return;
+    }
+    if (action === 'copy-lan-url') {
+      const url = getLanConnectUrl(state.wifiInfo);
+      if (!url) return;
+      haptic(10);
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(url);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = url;
+          ta.setAttribute('readonly', '');
+          ta.style.cssText = 'position:fixed;opacity:0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        showToast('Copied LAN URL');
+      } catch {
+        showToast(`Open ${url} on your phone`);
+      }
       return;
     }
     if (action === 'open-https') {
