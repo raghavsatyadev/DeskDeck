@@ -1,40 +1,39 @@
 const PREFS_KEY = 'deskdeck_prefs_v1';
 
 export const GOAL_META = {
-  apps: {
-    id: 'apps',
-    label: 'Quick App Deck',
-    shortLabel: 'Apps',
-    tagline: 'Open & close favorite Windows apps in one tap',
-    heroTitle: 'Quick launch',
+  all_apps: {
+    id: 'all_apps',
+    label: 'Launch PC Apps',
+    shortLabel: 'All Apps',
+    tagline: 'Open, focus & close your Windows apps in one tap',
+    heroTitle: 'All Apps',
   },
-  media: {
-    id: 'media',
-    label: 'Couch Media',
-    shortLabel: 'Couch',
-    tagline: 'Launch media, browser & games from the couch',
-    heroTitle: 'Couch deck',
-  },
-  power: {
-    id: 'power',
+  pc_control: {
+    id: 'pc_control',
     label: 'Remote PC Control',
     shortLabel: 'PC Control',
     tagline: 'Unlock Windows with PIN, lock, or sleep fast',
-    heroTitle: 'PC remote',
+    heroTitle: 'PC Control',
   },
-  setup: {
-    id: 'setup',
+  first_setup: {
+    id: 'first_setup',
     label: 'First-Time PC Setup',
-    shortLabel: 'Apps',
+    shortLabel: 'All Apps',
     tagline: 'Verify Wi-Fi, trust HTTPS, biometrics & install PWA',
-    heroTitle: 'Desk ready',
+    heroTitle: 'All Apps',
   },
+};
+
+const LEGACY_GOAL_MAP = {
+  apps: 'all_apps',
+  media: 'all_apps',
+  power: 'pc_control',
+  setup: 'first_setup',
 };
 
 export const DEFAULT_PREFS = {
   onboardingCompleted: false,
-  goal: 'apps',
-  pinnedAppIds: [],
+  goal: 'all_apps',
   quickPowerAction: 'sleep',
   hapticsEnabled: true,
   keepAwake: false,
@@ -45,16 +44,14 @@ export function loadPrefs() {
     const raw = localStorage.getItem(PREFS_KEY);
     if (!raw) return { ...DEFAULT_PREFS };
     const parsed = JSON.parse(raw);
-    const goal = GOAL_META[parsed.goal] ? parsed.goal : 'apps';
+    const mappedGoal = LEGACY_GOAL_MAP[parsed.goal] || parsed.goal;
+    const goal = GOAL_META[mappedGoal] ? mappedGoal : 'all_apps';
     const quickPowerAction = ['sleep', 'lock', 'unlock'].includes(parsed.quickPowerAction)
       ? parsed.quickPowerAction
       : 'sleep';
     return {
       onboardingCompleted: Boolean(parsed.onboardingCompleted),
       goal,
-      pinnedAppIds: Array.isArray(parsed.pinnedAppIds)
-        ? parsed.pinnedAppIds.filter((id) => typeof id === 'string').slice(0, 8)
-        : [],
       quickPowerAction,
       hapticsEnabled: parsed.hapticsEnabled !== false,
       keepAwake: Boolean(parsed.keepAwake),

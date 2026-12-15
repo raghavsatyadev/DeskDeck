@@ -27,19 +27,24 @@ function esc(str) {
 }
 
 export function renderGoalStep({ state, draft, latencyMs, motionPaused, canPower }) {
+  const appCount = (state.apps || []).length;
   const goals = [
-    { id: 'apps', icon: '⊞', ...GOAL_META.apps },
-    { id: 'media', icon: '▶', ...GOAL_META.media },
     {
-      id: 'power',
+      id: 'all_apps',
+      icon: '⊞',
+      ...GOAL_META.all_apps,
+      badge: appCount > 0 ? `${appCount} apps` : 'Default',
+    },
+    {
+      id: 'pc_control',
       icon: '⏻',
-      ...GOAL_META.power,
+      ...GOAL_META.pc_control,
       badge: canPower ? (state.system?.locked ? 'PC Locked' : 'Ready') : 'View only',
     },
     {
-      id: 'setup',
+      id: 'first_setup',
       icon: '✦',
-      ...GOAL_META.setup,
+      ...GOAL_META.first_setup,
       badge: state.wifiInfo?.isHttps ? 'HTTPS ✓' : 'Recommended',
     },
   ];
@@ -69,70 +74,16 @@ export function renderGoalStep({ state, draft, latencyMs, motionPaused, canPower
   `;
 }
 
-function renderAppPicker(apps, pinnedAppIds, title, subtitle) {
-  if (!apps || apps.length === 0) {
-    return `
-      <div class="onb-card">
-        <div class="onb-card-title">${esc(title)}</div>
-        <p class="onb-card-copy">No apps configured yet in <code>config.json</code>. Run <code>npm run apps</code> on your PC to add apps anytime.</p>
-      </div>
-    `;
-  }
-  const pins = new Set(pinnedAppIds);
-  return `
-    <div class="onb-card">
-      <div class="onb-card-head">
-        <div>
-          <div class="onb-card-title">${esc(title)}</div>
-          <p class="onb-card-copy">${esc(subtitle)}</p>
-        </div>
-        <span class="onb-count-pill">${pins.size} pinned</span>
-      </div>
-      <div class="onb-chip-grid">
-        ${apps.map((app) => {
-          const on = pins.has(app.id);
-          return `
-            <button type="button" class="onb-app-chip${on ? ' is-selected' : ''}" data-onb-pin="${esc(app.id)}" aria-pressed="${on}">
-              <span class="onb-app-dot${app.running ? ' is-live' : ''}"></span>
-              <span>${esc(app.name)}</span>
-            </button>
-          `;
-        }).join('')}
-      </div>
-    </div>
-  `;
-}
-
 export function renderBranchStep({ state, draft, latencyMs, pingBusy, motionPaused, enrolled }) {
   const goal = draft.goal;
   const showcase = renderGoalShowcase({
     goal,
     apps: state.apps,
-    pinnedIds: draft.pinnedAppIds,
     quickPowerAction: draft.quickPowerAction,
     paused: motionPaused,
   });
 
-  if (goal === 'media') {
-    return `
-      <div class="onb-head">
-        <span class="onb-eyebrow">Step 2 of 4 · Couch Media</span>
-        <h1 class="onb-title">Build your couch remote</h1>
-        <p class="onb-copy">Pin your streaming, music, or browser apps and pick a one-tap bedtime action.</p>
-      </div>
-      ${showcase}
-      ${renderAppPicker(state.apps, draft.pinnedAppIds, 'Couch starter apps', 'Shown front and center when you open DeskDeck.')}
-      <div class="onb-card">
-        <div class="onb-card-title">Bedtime quick action</div>
-        <div class="onb-seg-row">
-          <button type="button" class="onb-seg-btn${draft.quickPowerAction === 'sleep' ? ' is-selected' : ''}" data-onb-power="sleep">Sleep PC</button>
-          <button type="button" class="onb-seg-btn${draft.quickPowerAction === 'lock' ? ' is-selected' : ''}" data-onb-power="lock">Lock PC</button>
-        </div>
-      </div>
-    `;
-  }
-
-  if (goal === 'power') {
+  if (goal === 'pc_control') {
     const lockedText = state.system?.locked ? 'Windows is currently locked' : 'Windows desktop is unlocked';
     return `
       <div class="onb-head">
@@ -163,7 +114,7 @@ export function renderBranchStep({ state, draft, latencyMs, pingBusy, motionPaus
     `;
   }
 
-  if (goal === 'setup') {
+  if (goal === 'first_setup') {
     const wifi = state.wifiInfo || {};
     const canHttps = Boolean(wifi.isHttps);
     const hasHttpsUpgrade = Boolean(!canHttps && wifi.httpsUrl);
@@ -228,14 +179,30 @@ export function renderBranchStep({ state, draft, latencyMs, pingBusy, motionPaus
     `;
   }
 
+  const apps = state.apps || [];
+  const runningCount = apps.filter((a) => a.running).length;
+  const appSummary = apps.length > 0
+    ? `${apps.length} configured · ${runningCount} running right now${latencyMs ? ` · ${latencyMs} ms` : ''}`
+    : 'No apps configured yet in config.json — run npm run apps on your PC anytime.';
+
   return `
     <div class="onb-head">
-      <span class="onb-eyebrow">Step 2 of 4 · Quick App Deck</span>
-      <h1 class="onb-title">Pin your starter apps</h1>
-      <p class="onb-copy">Pick the apps you launch most. Everything else stays one tap away under All Apps.</p>
+      <span class="onb-eyebrow">Step 2 of 4 · All Apps</span>
+      <h1 class="onb-title">Your Windows apps, ready to launch</h1>
+      <p class="onb-copy">Filter by category or running status, tap to open, or long-press any tile to close or force-kill.</p>
     </div>
     ${showcase}
-    ${renderAppPicker(state.apps, draft.pinnedAppIds, 'Starter deck apps', 'Tap to pin or unpin from your focused home screen.')}
+    <div class="onb-card">
+      <div class="onb-card-head">
+        <div>
+          <div class="onb-card-title">Live App Launcher</div>
+          <p class="onb-card-copy">${esc(appSummary)}</p>
+        </div>
+        <button type="button" class="onb-pill-btn" data-onb-action="ping" ${pingBusy ? 'disabled' : ''}>
+          ${pingBusy ? 'Checking…' : 'Ping PC'}
+        </button>
+      </div>
+    </div>
   `;
 }
 
@@ -308,11 +275,13 @@ export function renderEssentialsStep({ state, draft, device, enrolled }) {
 }
 
 export function renderReadyStep({ state, draft }) {
-  const meta = GOAL_META[draft.goal] || GOAL_META.apps;
-  const pinnedCount = draft.pinnedAppIds.length || Math.min((state.apps || []).length, 4);
+  const meta = GOAL_META[draft.goal] || GOAL_META.all_apps;
+  const appCount = (state.apps || []).length;
   const pills = [
-    `Home: ${meta.label}`,
-    draft.goal === 'power' ? `Quick action: ${draft.quickPowerAction}` : `${pinnedCount} focused apps`,
+    `Home: ${meta.shortLabel}`,
+    draft.goal === 'pc_control'
+      ? `Hero action: ${draft.quickPowerAction}`
+      : appCount > 0 ? `${appCount} apps ready` : 'All Apps launcher',
     draft.keepAwake ? 'Screen awake on' : 'Standard screen sleep',
     draft.hapticsEnabled ? 'Haptics on' : 'Haptics off',
   ];
@@ -320,7 +289,7 @@ export function renderReadyStep({ state, draft }) {
     <div class="onb-ready-wrap">
       ${renderReadySvg(meta.shortLabel)}
       <h1 class="onb-title">Your deck is ready</h1>
-      <p class="onb-copy">DeskDeck opens straight to <strong>${esc(meta.label)}</strong>. Switch modes anytime or re-run this guide from Settings.</p>
+      <p class="onb-copy">DeskDeck opens straight to <strong>${esc(meta.shortLabel)}</strong>. Switch between All Apps and PC Control anytime or re-run this guide from Settings.</p>
       <div class="onb-summary-pills">
         ${pills.map((p) => `<span class="onb-summary-pill">${esc(p)}</span>`).join('')}
       </div>

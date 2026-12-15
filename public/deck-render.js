@@ -33,7 +33,7 @@ export function buildIconBoxHtml(state, app, innerOnly = false) {
   return `<div class="tile-icon-box${hasRealLogo ? ' has-logo' : ''}">${inner}</div>`;
 }
 
-export function renderHeroSummary($, state, prefs) {
+export function renderHeroSummary($, state) {
   const total = state.apps.length;
   const running = state.apps.filter((a) => a.running).length;
   const headline = $('hero-headline');
@@ -44,13 +44,13 @@ export function renderHeroSummary($, state, prefs) {
   else headline.textContent = `${running} apps awake`;
 
   const ctxLabel = $('hero-context-label');
-  if (ctxLabel) ctxLabel.textContent = getHeroContextLabel(state.homeMode, prefs);
+  if (ctxLabel) ctxLabel.textContent = getHeroContextLabel(state.homeMode);
   updateActivityBar($('activity-bar'), running, total);
 }
 
 export function renderCategoryFilters($, state, scrollActive = false) {
   const bar = $('filter-bar');
-  if (state.reordering || state.homeMode !== 'all') {
+  if (state.reordering || state.homeMode !== 'all_apps') {
     bar.hidden = true;
     state.lastFilterSig = '';
     return;

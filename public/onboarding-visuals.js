@@ -83,49 +83,24 @@ export function renderPairingHeroSvg({ wifiInfo, latencyMs, paused = false }) {
  * Interactive goal-specific motion showcase.
  * Supports an optional video asset slot with seamless animated SVG fallback.
  */
-export function renderGoalShowcase({ goal, apps = [], pinnedIds = [], quickPowerAction = 'sleep', paused = false }) {
+export function renderGoalShowcase({ goal, apps = [], quickPowerAction = 'sleep', paused = false }) {
   const pausedClass = paused ? ' is-paused' : '';
-  const sampleApps = (pinnedIds.length
-    ? apps.filter((a) => pinnedIds.includes(a.id))
-    : apps
-  ).slice(0, 4);
+  const sampleApps = apps.slice(0, 4);
 
   const captions = {
-    apps: 'Tap any tile on your phone to launch or focus it instantly on Windows.',
-    media: 'Lean-back media deck: launch your player or browser, then sleep your PC in one tap.',
-    power: 'Remote PC power: detect lock state, send your Windows PIN, or lock & sleep safely.',
-    setup: 'One-time LAN trust unlocks Face/Fingerprint passkeys and a standalone home-screen app.',
+    all_apps: 'Filter by category or running status, then tap any app to open or focus it on Windows.',
+    pc_control: 'Remote PC power: detect lock state, send your Windows PIN, or lock & sleep safely.',
+    first_setup: 'One-time LAN trust unlocks Face/Fingerprint passkeys and a standalone home-screen app.',
   };
 
   let graphicSvg = '';
 
-  if (goal === 'media') {
-    graphicSvg = `
-      <svg class="onb-svg" viewBox="0 0 360 148" role="img" aria-label="Couch media remote preview">
-        <rect x="24" y="20" width="136" height="108" rx="20" fill="var(--surface)" stroke="var(--primary)" stroke-opacity="0.4" stroke-width="1.5" />
-        <rect x="38" y="34" width="48" height="44" rx="12" fill="var(--cat-media-bg)" class="onb-tile-blink" />
-        <polygon points="57,48 73,56 57,64" fill="var(--cat-media-fg)" />
-        <rect x="96" y="34" width="50" height="44" rx="12" fill="var(--cat-browser-bg)" />
-        <circle cx="121" cy="56" r="10" fill="none" stroke="var(--cat-browser-fg)" stroke-width="2" />
-        <rect x="38" y="88" width="108" height="26" rx="13" fill="var(--primary-container)" />
-        <text x="92" y="105" text-anchor="middle" fill="var(--on-primary-container)" font-size="11" font-weight="650" font-family="var(--font-sans)">
-          ${esc(quickPowerAction === 'lock' ? 'Lock PC after watching' : 'Sleep PC from couch')}
-        </text>
-
-        <!-- Sound / media waves -->
-        <g transform="translate(248, 74)">
-          <rect x="-56" y="-42" width="112" height="68" rx="14" fill="var(--surface-lowest)" stroke="var(--ink-muted)" stroke-opacity="0.35" stroke-width="2" />
-          <g class="onb-eq">
-            <rect x="-34" y="-14" width="10" height="28" rx="5" fill="var(--primary)" class="onb-bar-1" />
-            <rect x="-16" y="-24" width="10" height="38" rx="5" fill="var(--live-dot)" class="onb-bar-2" />
-            <rect x="2" y="-18" width="10" height="32" rx="5" fill="var(--primary)" class="onb-bar-3" />
-            <rect x="20" y="-10" width="10" height="24" rx="5" fill="var(--cat-media-fg)" class="onb-bar-1" />
-          </g>
-          <rect x="-24" y="32" width="48" height="6" rx="3" fill="var(--surface-high)" />
-        </g>
-      </svg>
-    `;
-  } else if (goal === 'power') {
+  if (goal === 'pc_control') {
+    const heroTag = quickPowerAction === 'lock'
+      ? '1-Tap Lock'
+      : quickPowerAction === 'sleep'
+        ? '1-Tap Sleep'
+        : '1-Tap Unlock';
     graphicSvg = `
       <svg class="onb-svg" viewBox="0 0 360 148" role="img" aria-label="Remote PC lock and PIN unlock preview">
         <g transform="translate(40, 22)">
@@ -135,7 +110,7 @@ export function renderGoalShowcase({ goal, apps = [], pinnedIds = [], quickPower
             <path d="M-8 -2 V-10 a8 8 0 0 1 16 0" class="onb-shackle" />
             <circle cx="0" cy="9" r="2.5" fill="var(--on-primary-container)" />
           </g>
-          <text x="56" y="88" text-anchor="middle" fill="var(--on-primary-container)" font-size="11" font-weight="650" font-family="var(--font-sans)">1-Tap Unlock</text>
+          <text x="56" y="88" text-anchor="middle" fill="var(--on-primary-container)" font-size="11" font-weight="650" font-family="var(--font-sans)">${esc(heroTag)}</text>
         </g>
 
         <line x1="164" y1="74" x2="212" y2="74" stroke="var(--live-dot)" stroke-width="2.5" stroke-dasharray="6 6" class="onb-flow" />
@@ -148,7 +123,7 @@ export function renderGoalShowcase({ goal, apps = [], pinnedIds = [], quickPower
         </g>
       </svg>
     `;
-  } else if (goal === 'setup') {
+  } else if (goal === 'first_setup') {
     graphicSvg = `
       <svg class="onb-svg" viewBox="0 0 360 148" role="img" aria-label="Trusted HTTPS and Passkey setup diagram">
         <g transform="translate(26, 26)">
@@ -176,7 +151,7 @@ export function renderGoalShowcase({ goal, apps = [], pinnedIds = [], quickPower
       ? sampleApps.map((a) => a.name.slice(0, 10))
       : ['Chrome', 'Terminal', 'Spotify', 'VS Code'];
     graphicSvg = `
-      <svg class="onb-svg" viewBox="0 0 360 148" role="img" aria-label="Focused app switchboard preview">
+      <svg class="onb-svg" viewBox="0 0 360 148" role="img" aria-label="All Apps launcher preview">
         ${names.slice(0, 4).map((name, idx) => {
           const x = 18 + (idx % 2) * 168;
           const y = 16 + Math.floor(idx / 2) * 62;
@@ -202,7 +177,7 @@ export function renderGoalShowcase({ goal, apps = [], pinnedIds = [], quickPower
         ${graphicSvg}
       </div>
       <div class="onb-stage-bar">
-        <span class="onb-stage-caption">${esc(captions[goal] || captions.apps)}</span>
+        <span class="onb-stage-caption">${esc(captions[goal] || captions.all_apps)}</span>
         <button type="button" class="onb-stage-toggle" data-onb-action="toggle-motion" aria-pressed="${paused ? 'true' : 'false'}">
           ${paused ? 'Play' : 'Pause'}
         </button>

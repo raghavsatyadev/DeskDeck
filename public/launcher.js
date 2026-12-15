@@ -1,8 +1,7 @@
 import { closeAnimatedSheet, flipReorderGrid, openAnimatedSheet, triggerOnceClass } from '/motion.js';
-import { savePrefs } from '/prefs.js';
 
 export function createLauncherController({
-  $, state, api, haptic, showToast, renderGrid, triggerAppAction, buildIconBoxHtml, prefs,
+  $, state, api, haptic, showToast, renderGrid, triggerAppAction, buildIconBoxHtml,
 }) {
   let activeSheetAppId = null;
   let originalOrder = [];
@@ -33,11 +32,6 @@ export function createLauncherController({
     iconEl.innerHTML = buildIconBoxHtml(app, true);
     $('app-sheet-title').textContent = app.name;
     $('app-sheet-status').textContent = app.running ? 'Running on PC' : 'Idle';
-    const isPinned = Boolean(prefs?.pinnedAppIds?.includes(app.id));
-    const pinBtn = $('app-sheet-pin-btn');
-    const pinLabel = $('app-sheet-pin-label');
-    if (pinLabel) pinLabel.textContent = isPinned ? 'Unpin from Quick Deck' : 'Pin to Quick Deck';
-    if (pinBtn) pinBtn.setAttribute('aria-pressed', String(isPinned));
     $('app-sheet-kill-btn').hidden = !app.running;
     $('app-sheet-force-btn').hidden = !app.running;
     const deck = $('deck-view');
@@ -179,22 +173,6 @@ export function createLauncherController({
       const appId = activeSheetAppId;
       const action = btn.dataset.appSheet;
       closeAppSheet();
-      if (action === 'toggle-pin') {
-        const app = state.apps.find((a) => a.id === appId);
-        if (!app || !prefs) return;
-        const set = new Set(prefs.pinnedAppIds || []);
-        const wasPinned = set.has(appId);
-        if (wasPinned) set.delete(appId);
-        else if (set.size >= 8) { showToast('Quick Deck supports up to 8 pinned apps', true); return; }
-        else set.add(appId);
-        prefs.pinnedAppIds = [...set];
-        savePrefs(prefs);
-        state.lastGridSig = '';
-        haptic(10);
-        renderGrid();
-        showToast(wasPinned ? `Unpinned ${app.name} from Quick Deck` : `Pinned ${app.name} to Quick Deck`);
-        return;
-      }
       triggerAppAction(appId, action);
     });
 

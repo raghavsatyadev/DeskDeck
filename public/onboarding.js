@@ -11,16 +11,6 @@ import { registerPasskey } from '/webauthn.js';
 const LOCAL_PASSKEY_KEY = 'deskdeck_passkey_id';
 const STEPS = ['goal', 'branch', 'essentials', 'ready'];
 
-function getDefaultPinsForGoal(goal, apps) {
-  if (!Array.isArray(apps) || apps.length === 0) return [];
-  if (goal === 'media') {
-    const preferred = apps.filter((a) => ['media', 'browser', 'games'].includes(a.category));
-    const list = preferred.length ? preferred : apps;
-    return list.slice(0, 4).map((a) => a.id);
-  }
-  return apps.slice(0, 4).map((a) => a.id);
-}
-
 export function createOnboardingController({
   $, state, api, haptic, showToast, prefs, device, onComplete, onOpenHttps, onToggleTheme,
 }) {
@@ -102,12 +92,7 @@ export function createOnboardingController({
   }
 
   function open(resetToStart = true) {
-    draft = {
-      ...prefs,
-      pinnedAppIds: prefs.pinnedAppIds.length
-        ? [...prefs.pinnedAppIds]
-        : getDefaultPinsForGoal(prefs.goal, state.apps),
-    };
+    draft = { ...prefs };
     if (resetToStart) stepIndex = 0;
     active = true;
     $('onboarding-view').hidden = false;
@@ -121,9 +106,6 @@ export function createOnboardingController({
       Object.assign(prefs, draft, { onboardingCompleted: true });
     } else {
       prefs.onboardingCompleted = true;
-    }
-    if (prefs.pinnedAppIds.length === 0) {
-      prefs.pinnedAppIds = getDefaultPinsForGoal(prefs.goal, state.apps);
     }
     savePrefs(prefs);
     device.setWakeLockEnabled(prefs.keepAwake);
@@ -232,24 +214,11 @@ export function createOnboardingController({
         if (GOAL_META[nextGoal]) {
           haptic(10);
           draft.goal = nextGoal;
-          draft.pinnedAppIds = getDefaultPinsForGoal(nextGoal, state.apps);
-          if (nextGoal === 'media') draft.quickPowerAction = 'sleep';
-          if (nextGoal === 'power') draft.quickPowerAction = state.system?.locked ? 'unlock' : 'lock';
+          if (nextGoal === 'pc_control') {
+            draft.quickPowerAction = state.system?.locked ? 'unlock' : 'lock';
+          }
           render();
         }
-        return;
-      }
-
-      const pinBtn = e.target.closest('[data-onb-pin]');
-      if (pinBtn) {
-        const id = pinBtn.dataset.onbPin;
-        haptic(8);
-        const set = new Set(draft.pinnedAppIds);
-        if (set.has(id)) set.delete(id);
-        else if (set.size < 8) set.add(id);
-        else showToast('Up to 8 pinned apps');
-        draft.pinnedAppIds = [...set];
-        render();
         return;
       }
 

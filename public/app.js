@@ -6,10 +6,7 @@ import {
 } from '/deck-render.js';
 import { initDiagnosticsUi } from '/diagnostics.js';
 import {
-  getFocusedApps,
   getInitialHomeMode,
-  renderCouchBar,
-  renderFocusExpandRow,
   renderModeBar,
   renderPowerHomePanel,
 } from '/home-modes.js';
@@ -32,7 +29,7 @@ const state = {
   busyIds: new Set(),
   failedIcons: new Set(),
   reordering: false,
-  homeMode: 'focus',
+  homeMode: 'all_apps',
   activeFilter: 'all',
   filterKeys: [],
   filterSlideDir: 0,
@@ -128,24 +125,16 @@ function buildIconBoxHtml(app, innerOnly = false) {
 
 function getFilteredApps() {
   if (state.reordering) return state.apps;
-  if (state.homeMode === 'focus') return getFocusedApps(state.apps, prefs);
-  if (state.homeMode === 'power') return getFocusedApps(state.apps, prefs).slice(0, 4);
+  if (state.homeMode === 'pc_control') return [];
   if (state.activeFilter === 'all') return state.apps;
   if (state.activeFilter === 'running') return state.apps.filter((a) => a.running);
   return state.apps.filter((a) => a.category === state.activeFilter);
 }
 
 function renderGrid(scrollActiveFilter = false) {
-  renderHeroSummary($, state, prefs);
+  renderHeroSummary($, state);
   renderModeBar($('mode-bar'), {
     homeMode: state.homeMode,
-    prefs,
-    permissions: state.permissions,
-    reordering: state.reordering,
-  });
-  renderCouchBar($('couch-quick-bar'), {
-    homeMode: state.homeMode,
-    prefs,
     permissions: state.permissions,
     reordering: state.reordering,
   });
@@ -157,14 +146,14 @@ function renderGrid(scrollActiveFilter = false) {
   });
   renderCategoryFilters($, state, scrollActiveFilter);
 
-  const items = getFilteredApps();
-  renderFocusExpandRow($('focus-expand-row'), {
-    homeMode: state.homeMode,
-    totalApps: state.apps.length,
-    shownApps: items.length,
-    reordering: state.reordering,
-  });
+  const isPowerView = !state.reordering && state.homeMode === 'pc_control';
+  $('app-grid').hidden = isPowerView;
+  if (isPowerView) {
+    $('empty-state').hidden = true;
+    return;
+  }
 
+  const items = getFilteredApps();
   const sig = JSON.stringify({
     r: state.reordering,
     m: state.homeMode,
@@ -178,7 +167,7 @@ function renderGrid(scrollActiveFilter = false) {
 }
 
 const launcher = createLauncherController({
-  $, state, api, haptic, showToast, renderGrid, triggerAppAction, buildIconBoxHtml, prefs,
+  $, state, api, haptic, showToast, renderGrid, triggerAppAction, buildIconBoxHtml,
 });
 
 const power = createPowerController({
@@ -186,7 +175,7 @@ const power = createPowerController({
   onPrefsChange: () => savePrefs(prefs),
   onToggleTheme: toggleTheme,
   onReorder: () => {
-    state.homeMode = 'all';
+    state.homeMode = 'all_apps';
     launcher.enterReorderMode();
   },
   onRerunOnboarding: () => onboarding.open(true),
@@ -419,7 +408,6 @@ function bindEvents() {
     renderGrid(true);
   };
   $('mode-bar')?.addEventListener('click', handleModeClick);
-  $('focus-expand-row')?.addEventListener('click', handleModeClick);
 
   const handleHomePower = (e) => {
     const btn = e.target.closest('[data-home-power]');
@@ -428,7 +416,6 @@ function bindEvents() {
     power.triggerPowerAction(btn.dataset.homePower);
   };
   $('power-home-panel')?.addEventListener('click', handleHomePower);
-  $('couch-quick-bar')?.addEventListener('click', handleHomePower);
 
   $('filter-bar').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-filter]');
