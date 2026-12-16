@@ -1,3 +1,4 @@
+import { initBackClose } from '/back-close.js';
 import {
   buildIconBoxHtml as renderIconBox,
   renderAppTiles,
@@ -391,9 +392,10 @@ function bindEvents() {
   onboarding.bind();
   initDiagnosticsUi({
     showToast,
-    openSheet: (el) => { el.hidden = false; },
-    closeSheet: (el) => { el.hidden = true; },
+    openSheet: (el) => power.openSheet(el.id, 'diagnostics-close-btn'),
+    closeSheet: () => power.closeAllSheets(),
   });
+  initBackClose();
 
   $('theme-btn').addEventListener('click', toggleTheme);
 

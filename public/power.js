@@ -51,7 +51,7 @@ export function createPowerController({
   let lastOpener = null;
   let lastPingMs = null;
 
-  const SHEET_IDS = ['power-sheet', 'confirm-sheet', 'pin-sheet', 'https-sheet'];
+  const SHEET_IDS = ['power-sheet', 'confirm-sheet', 'pin-sheet', 'https-sheet', 'diagnostics-sheet'];
 
   function setDeckInert(isInert) {
     const deck = $('deck-view');
@@ -454,5 +454,5 @@ export function createPowerController({
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllSheets(); });
   }
 
-  return { bind, syncSheetState, closeAllSheets, openHttpsSetupSheet, triggerPowerAction };
+  return { bind, syncSheetState, openSheet, closeAllSheets, openHttpsSetupSheet, triggerPowerAction };
 }

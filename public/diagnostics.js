@@ -59,11 +59,34 @@ export function initDiagnosticsUi({ showToast, openSheet, closeSheet }) {
   let diagState = null;
   let recentLogs = [];
 
+  // Error bodies are read too, so a 401/403 doesn't leave the request open.
+  async function getJson(url) {
+    const res = await fetch(url, { credentials: 'same-origin' });
+    if (res.ok) return res.json();
+    await res.text();
+    return null;
+  }
+
+  async function post(url, body) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      await res.text();
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
   async function refresh() {
     try {
-      const res = await fetch('/api/diagnostics/state', { credentials: 'same-origin' });
-      if (!res.ok) return;
-      diagState = await res.json();
+      const nextState = await getJson('/api/diagnostics/state');
+      if (!nextState) return;
+      diagState = nextState;
       optInToggle.checked = Boolean(diagState.isEnabled);
       optInStatus.textContent = diagState.isEnabled
         ? `Local logs enabled (${Math.round((diagState.localLogBytes || 0) / 1024)} KB on PC). Never uploaded automatically.`
@@ -80,11 +103,8 @@ export function initDiagnosticsUi({ showToast, openSheet, closeSheet }) {
       }
 
       if (diagState.isEnabled) {
-        const lRes = await fetch('/api/diagnostics/logs', { credentials: 'same-origin' });
-        if (lRes.ok) {
-          const data = await lRes.json();
-          recentLogs = data.logs || [];
-        }
+        const data = await getJson('/api/diagnostics/logs');
+        if (data) recentLogs = data.logs || [];
       } else {
         recentLogs = [];
       }
@@ -110,28 +130,29 @@ export function initDiagnosticsUi({ showToast, openSheet, closeSheet }) {
     previewBox.textContent = currentPayload().fullMarkdown;
   }
 
-  openBtn.addEventListener('click', async () => {
-    await refresh();
+  openBtn.addEventListener('click', () => {
     openSheet(sheet);
+    refresh();
   });
+  // Backdrop and Escape are handled by the shared sheet controller.
   closeBtn?.addEventListener('click', () => closeSheet(sheet));
-  sheet.addEventListener('click', (e) => {
-    if (e.target === sheet) closeSheet(sheet);
-  });
 
   optInToggle.addEventListener('change', async () => {
-    await fetch('/api/diagnostics/consent', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled: optInToggle.checked }),
-    });
+    const enabled = optInToggle.checked;
+    if (!(await post('/api/diagnostics/consent', { enabled }))) {
+      optInToggle.checked = !enabled;
+      showToast('Could not change the diagnostics setting.', true);
+      return;
+    }
     await refresh();
-    showToast(optInToggle.checked ? 'Local diagnostics enabled.' : 'Local diagnostics disabled and cleared.');
+    showToast(enabled ? 'Local diagnostics enabled.' : 'Local diagnostics disabled and cleared.');
   });
 
   clearBtn.addEventListener('click', async () => {
-    await fetch('/api/diagnostics/clear', { method: 'POST', credentials: 'same-origin' });
+    if (!(await post('/api/diagnostics/clear'))) {
+      showToast('Could not clear the logs.', true);
+      return;
+    }
     await refresh();
     showToast('Local diagnostic logs cleared.');
   });
@@ -152,10 +173,8 @@ export function initDiagnosticsUi({ showToast, openSheet, closeSheet }) {
     }
     window.open(payload.url, '_blank', 'noopener,noreferrer');
     if (diagState?.pendingCrash) {
-      await fetch('/api/diagnostics/crash/dismiss', { method: 'POST', credentials: 'same-origin' });
+      await post('/api/diagnostics/crash/dismiss');
     }
     closeSheet(sheet);
   });
-
-  refresh();
 }

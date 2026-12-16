@@ -4,7 +4,9 @@
 *::before,
 *::after { box-sizing: border-box; }
 
-html { scrollbar-gutter: stable; -webkit-tap-highlight-color: transparent; }
+html { -webkit-tap-highlight-color: transparent; }
+/* Gutter only on the deck: elsewhere it cuts the background sheen short of the window edge. */
+html:has(#deck-view:not([hidden])) { scrollbar-gutter: stable; }
 
 body {
   margin: 0;

@@ -346,13 +346,13 @@
             <strong>Previous crash captured:</strong> <span id="diag-crash-summary"></span>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            <select id="diag-kind" class="field-input" style="padding:8px;border-radius:10px;">
+            <select id="diag-kind" class="field-input" aria-label="Report type">
               <option value="bug">Bug Report</option>
               <option value="crash">Crash Report</option>
               <option value="feedback">Feedback / Feature Request</option>
             </select>
-            <input id="diag-title" type="text" placeholder="Short title" style="padding:8px;border-radius:10px;" />
-            <textarea id="diag-desc" rows="3" placeholder="What happened? Steps to reproduce..." style="padding:8px;border-radius:10px;"></textarea>
+            <input id="diag-title" class="field-input" type="text" aria-label="Short title" placeholder="Short title" />
+            <textarea id="diag-desc" class="field-input" rows="3" aria-label="Description" placeholder="What happened? Steps to reproduce..."></textarea>
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input id="diag-inc-env" type="checkbox" checked /><span>Include app &amp; OS info</span></label>
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input id="diag-inc-logs" type="checkbox" /><span>Include recent redacted local logs</span></label>
             <details style="font-size:12px;">
