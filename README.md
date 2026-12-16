@@ -13,6 +13,17 @@ Protected by per-user login and Face / Fingerprint WebAuthn passkeys over local 
 
 </div>
 
+<p align="center">
+  <img src="docs/media/demo.gif" width="260" alt="DeskDeck mobile PWA walkthrough showing app launcher, filters, app controls, drag-to-reorder, and PC power controls" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/home.png" width="23%" alt="DeskDeck home screen showing running desktop apps and category filters" />
+  <img src="docs/screenshots/app-actions.png" width="23%" alt="App action sheet with Open, Close, and Force kill controls" />
+  <img src="docs/screenshots/reorder.png" width="23%" alt="Drag-to-reorder mode for customizing tile order per user" />
+  <img src="docs/screenshots/pc-controls.png" width="23%" alt="PC Controls sheet with remote Windows unlock, Lock, Sleep, Restart, Shut down, and passkey setup" />
+</p>
+
 ---
 
 ## What It Does
