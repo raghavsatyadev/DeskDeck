@@ -1,6 +1,46 @@
+<div align="center">
+
+<img src="public/icon-192.png" width="96" alt="DeskDeck icon" />
+
 # DeskDeck
 
-A small, zero-dependency web deck for opening and closing Windows desktop apps from your phone over your local Wi-Fi network, protected by ID and password login.
+**A zero-dependency Windows server and mobile PWA for launching apps, controlling PC power, and unlocking Windows from your phone over local Wi-Fi.**
+
+Protected by per-user login and Face / Fingerprint WebAuthn passkeys over local HTTPS, strictly limited to your Wi-Fi subnet.
+
+[![Platforms](https://img.shields.io/badge/Platforms-Windows%2010%2F11%20%7C%20Mobile%20PWA-1b6b46?style=flat-square)](#install)
+[![Runtime](https://img.shields.io/badge/Runtime-Node.js%2020%2B-3b4cca?style=flat-square)](#manual-install)
+
+</div>
+
+---
+
+## What It Does
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>All Apps &amp; Quick Deck</strong><br>
+      Launch, focus, or close Windows desktop apps from your phone or desktop browser with live running status, high-res shortcut icon extraction, Quick Deck pinning, and per-user tile reordering.
+    </td>
+    <td width="50%">
+      <strong>PC Power Controls &amp; Remote Unlock</strong><br>
+      Lock, sleep, restart, or shut down your PC, or unlock the Windows lock screen remotely using the bundled native helper (<code>win/DeskHelper.exe</code>) when enabled for your user.
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <strong>Standalone Mobile PWA &amp; WebAuthn Passkeys</strong><br>
+      Installs as a standalone Chrome PWA on Android with a machine-local HTTPS Root CA so Face and Fingerprint passkeys work natively on your home Wi-Fi.
+    </td>
+    <td>
+      <strong>Multi-User Access &amp; LAN-Only Security</strong><br>
+      Per-user app lists and power/unlock permissions, Dark/Light theme toggle, adaptive onboarding with a desktop LAN QR card, and opt-in local diagnostics for bug reports.
+    </td>
+  </tr>
+</table>
+
+---
 
 ## Install
 
@@ -96,7 +136,7 @@ For multiple users, add passwords with `npm run set-auth -- <user> <password>` a
 
 ```json
 "users": {
-  "raghav": {
+  "owner": {
     "apps": "*",
     "appOrder": [],
     "permissions": {
