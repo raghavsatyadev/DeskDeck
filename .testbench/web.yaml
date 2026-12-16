@@ -1,0 +1,60 @@
+# A fresh browser context always lands on the login gate; deck surfaces need a signed-in session.
+- id: deskdeck_web_desktop_login_gate
+  project_id: deskdeck
+  name: "Web — Desktop first load shows the login gate"
+  journey: web
+  driver: web_playwright
+  tier: smoke
+  target_surface: web
+  component_tags: ["DeskDeck", "Auth", "PWA"]
+  privacy_blur: true
+  steps:
+    - {action: goto, target: "/"}
+    - {action: assert_visible, target: "#login-view"}
+    - {action: assert_text, value: "Unlock your desk"}
+    - {action: assert_text, value: "HTTPS ·"}
+    - {action: assert_visible, target: "#login-submit"}
+    - {action: assert_hidden, target: "#deck-view"}
+    - {action: assert_hidden, target: "#onboarding-view"}
+    - {action: assert_hidden, target: "#power-sheet"}
+    - {action: assert_hidden, target: "#toast"}
+    - {action: assert_attr, target: "link[rel='manifest']", value: "href=/manifest.json"}
+    - {action: assert_no_horizontal_overflow}
+  visual_expectations:
+    - "Centered DeskDeck emblem, 'Unlock your desk' title, HTTPS address pill and login card in dark theme"
+  forbidden_visuals:
+    - "Blank white or black screen"
+    - "Unstyled HTML (CSS failed to load)"
+    - "Dashboard content before login"
+    - "Error toast or stacktrace"
+
+- id: deskdeck_web_mobile_pwa_login_gate
+  project_id: deskdeck
+  name: "Web — Mobile PWA first load shows the login gate"
+  journey: web
+  driver: web_playwright
+  tier: smoke
+  target_surface: web
+  component_tags: ["DeskDeck", "Auth", "PWA"]
+  privacy_blur: true
+  steps:
+    - {action: goto, target: "/"}
+    - {action: assert_visible, target: "#login-view"}
+    - {action: assert_text, value: "Unlock your desk"}
+    - {action: assert_visible, target: "#username"}
+    - {action: assert_visible, target: "#password"}
+    - {action: assert_visible, target: "#login-submit"}
+    - {action: assert_hidden, target: "#deck-view"}
+    - {action: assert_hidden, target: "#http-setup-btn"}
+    - {action: assert_attr, target: "meta[name='viewport']", value: "content=width=device-width, initial-scale=1, viewport-fit=cover"}
+    - {action: assert_no_horizontal_overflow}
+    - {action: reload}
+    - {action: assert_visible, target: "#login-view"}
+  visual_expectations:
+    - "Login card fits a 412px phone viewport with full-width fields and button"
+    - "Reload returns to the same login screen"
+  forbidden_visuals:
+    - "Horizontal scrolling or clipped controls"
+    - "Blank white or black screen"
+    - "Dashboard content before login"
+    - "Error toast or stacktrace"

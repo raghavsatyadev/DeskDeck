@@ -1,0 +1,71 @@
+- id: deskdeck_auth_api_session_gate
+  project_id: deskdeck
+  name: "Auth — Protected APIs reject anonymous and cross-origin calls"
+  journey: auth
+  driver: static_cmd
+  tier: smoke
+  target_surface: host
+  command: "node .testbench/checks.mjs auth"
+  component_tags: ["DeskDeck", "Auth", "http"]
+
+# Never submit real or fake credentials here: 5 failures lock 127.0.0.1 out for 60 s.
+- id: deskdeck_auth_login_form
+  project_id: deskdeck
+  name: "Auth — Password eye toggle and empty submit stays gated"
+  journey: auth
+  driver: web_playwright
+  tier: smoke
+  target_surface: web
+  component_tags: ["DeskDeck", "Auth", "Passkey"]
+  privacy_blur: true
+  steps:
+    - {action: goto, target: "/"}
+    - {action: assert_visible, target: "#login-view"}
+    - {action: assert_attr, target: "#toggle-pass-btn", value: "aria-label=Show password"}
+    - {action: assert_attr, target: "#password", value: "type=password"}
+    - {action: click, target: "#toggle-pass-btn"}
+    - {action: assert_attr, target: "#password", value: "type=text"}
+    - {action: assert_attr, target: "#toggle-pass-btn", value: "aria-label=Hide password"}
+    - {action: click, target: "#toggle-pass-btn"}
+    - {action: assert_attr, target: "#password", value: "type=password"}
+    - {action: click, target: "#login-submit"}
+    - {action: assert_visible, target: "#login-view"}
+    - {action: assert_hidden, target: "#deck-view"}
+    - {action: assert_hidden, target: "#bio-login-btn"}
+    - {action: assert_hidden, target: "#bio-pending-card"}
+  visual_expectations:
+    - "'Unlock your desk' card with ID and Password fields and an 'Unlock Deck' button"
+    - "The eye button reveals and then hides the password field"
+    - "Submitting the empty form keeps the login screen (browser required-field prompt is fine)"
+  forbidden_visuals:
+    - "App tiles, PC Control buttons or any dashboard content before login"
+    - "Blank white or black screen"
+    - "Stacktrace or raw JSON error"
+
+- id: deskdeck_auth_mobile_error_banner
+  project_id: deskdeck
+  name: "Auth — Failed-login banner and onboarding deep link stay behind the gate"
+  journey: auth
+  driver: web_playwright
+  tier: nightly
+  target_surface: web
+  component_tags: ["DeskDeck", "Auth", "Onboarding"]
+  privacy_blur: true
+  steps:
+    - {action: goto, target: "/?error=Invalid%20ID%20or%20password."}
+    - {action: assert_visible, target: "#login-error"}
+    - {action: assert_text, value: "Invalid ID or password."}
+    - {action: assert_visible, target: "#login-submit"}
+    - {action: assert_no_horizontal_overflow}
+    - {action: goto, target: "/?onboarding=1"}
+    - {action: assert_visible, target: "#login-view"}
+    - {action: assert_hidden, target: "#onboarding-view"}
+    - {action: assert_hidden, target: "#deck-view"}
+    - {action: assert_hidden, target: "#login-error"}
+  visual_expectations:
+    - "Readable 'Invalid ID or password.' message inside the login card on a phone viewport"
+    - "?onboarding=1 still shows the login screen, not the setup guide"
+  forbidden_visuals:
+    - "Setup guide or dashboard visible without signing in"
+    - "Clipped or horizontally scrolling login card"
+    - "Blank white or black screen"

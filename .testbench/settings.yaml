@@ -1,0 +1,31 @@
+# The theme toggle and Settings sheet live inside the deck (signed-in only), so only the
+# pre-login theme behaviour is covered. Headless Chromium prefers light, so dark here
+# also proves there is no "follow system" fallback.
+- id: deskdeck_settings_mobile_default_theme
+  project_id: deskdeck
+  name: "Settings — Default dark theme survives reload; no sheet leaks before login"
+  journey: settings
+  driver: web_playwright
+  tier: nightly
+  target_surface: web
+  component_tags: ["DeskDeck", "Theme", "Settings"]
+  privacy_blur: true
+  steps:
+    - {action: goto, target: "/"}
+    - {action: assert_attr, target: "html", value: "data-theme=dark"}
+    - {action: assert_attr, target: "#meta-theme-color", value: "content=#14131A"}
+    - {action: assert_hidden, target: "#theme-btn"}
+    - {action: assert_hidden, target: "#power-btn"}
+    - {action: assert_hidden, target: "#power-sheet"}
+    - {action: assert_hidden, target: "#diagnostics-sheet"}
+    - {action: press, value: "Escape"}
+    - {action: assert_visible, target: "#login-view"}
+    - {action: reload}
+    - {action: assert_attr, target: "html", value: "data-theme=dark"}
+    - {action: assert_visible, target: "#login-view"}
+  visual_expectations:
+    - "Dark login screen before and after reload"
+  forbidden_visuals:
+    - "Light theme without the user choosing it"
+    - "Settings, PC Controls or diagnostics sheet visible before login"
+    - "Flash of white screen that persists"

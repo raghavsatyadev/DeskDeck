@@ -1,0 +1,19 @@
+- id: deskdeck_static_node_syntax
+  project_id: deskdeck
+  name: "Static — node --check on server, lib, scripts and web JS"
+  journey: static
+  driver: static_cmd
+  tier: smoke
+  target_surface: host
+  command: "node .testbench/checks.mjs syntax"
+  component_tags: ["DeskDeck", "Server", "Frontend"]
+
+- id: deskdeck_static_json_manifest
+  project_id: deskdeck
+  name: "Static — Config examples, PWA manifest and asset references"
+  journey: static
+  driver: static_cmd
+  tier: smoke
+  target_surface: host
+  command: "node .testbench/checks.mjs json"
+  component_tags: ["DeskDeck", "ConfigSchema", "PWA"]
