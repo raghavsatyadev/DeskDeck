@@ -498,3 +498,5 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   display: grid; place-items: center; cursor: pointer;
 }
 .pass-eye-btn:hover { background: var(--surface-low); color: var(--ink); }
+/* DeskDeck squircle logo */
+.brand-logo, .header-logo, header img[src*='icon'] { border-radius: 11px !important; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
