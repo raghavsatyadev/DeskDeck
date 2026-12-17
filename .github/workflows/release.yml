@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -61,14 +63,38 @@ jobs:
           name: deskdeck-windows
           path: out/*
 
-      - name: Draft GitHub release
+      - name: Build release notes
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $prev = (git describe --tags --abbrev=0 "$tag^" 2>$null)
+          $lines = @()
+          if ($prev) {
+            $commits = git log "$prev..HEAD" --no-merges --pretty=format:"- %s"
+          } else {
+            $commits = git log --no-merges -n 20 --pretty=format:"- %s"
+          }
+          if ($commits) {
+            $lines += "## What's Changed"
+            $lines += ""
+            $lines += $commits
+            $lines += ""
+          }
+          if ($prev) {
+            $lines += "**Full Changelog**: https://github.com/$($env:GITHUB_REPOSITORY)/compare/$prev...$tag"
+          } else {
+            $lines += "**Full Changelog**: https://github.com/$($env:GITHUB_REPOSITORY)/commits/$tag"
+          }
+          Set-Content -Path "release-notes.md" -Value ($lines -join "`n") -Encoding UTF8
+
+      - name: Publish GitHub release
         if: github.ref_type == 'tag'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$env:GITHUB_REF_NAME" out/* `
-            --draft `
-            --generate-notes `
+            --notes-file release-notes.md `
             --title "DeskDeck $env:GITHUB_REF_NAME" `
             -R "$env:GITHUB_REPOSITORY"
