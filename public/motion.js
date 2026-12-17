@@ -1,5 +1,21 @@
 const sheetCloseTimers = new WeakMap();
 const onceClassTimers = new WeakMap();
+const SELECTABLE_SELECTOR = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]), textarea, pre, code, .form-error, [contenteditable="true"]';
+
+export function installTouchSelectionGuard() {
+  if (typeof document === 'undefined') return;
+  document.addEventListener('selectstart', (e) => {
+    const el = e.target instanceof Element ? e.target : e.target?.parentElement;
+    if (el?.closest(SELECTABLE_SELECTOR)) return;
+    e.preventDefault();
+  });
+  document.addEventListener('contextmenu', (e) => {
+    const el = e.target instanceof Element ? e.target : e.target?.parentElement;
+    if (el?.closest('button, [role="button"], label.drawer-toggle-row')) {
+      e.preventDefault();
+    }
+  });
+}
 
 export function prefersReducedMotion() {
   return typeof window !== 'undefined'

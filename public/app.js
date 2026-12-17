@@ -12,7 +12,7 @@ import {
   renderPowerHomePanel,
 } from '/home-modes.js';
 import { createLauncherController } from '/launcher.js';
-import { showAnimatedToast, syncFilterPill, triggerOnceClass } from '/motion.js';
+import { installTouchSelectionGuard, showAnimatedToast, syncFilterPill, triggerOnceClass } from '/motion.js';
 import { createOnboardingController } from '/onboarding.js';
 import { createPowerController } from '/power.js';
 import { createDeviceHelpers, loadPrefs, savePrefs } from '/prefs.js';
@@ -459,6 +459,7 @@ function showQueryErrorIfAny() {
 }
 
 async function init() {
+  installTouchSelectionGuard();
   applySavedTheme();
   bindEvents();
   showQueryErrorIfAny();

@@ -4,29 +4,20 @@
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 }
 
-/* Prevent accidental text selection & mobile callouts on interactive / menu UI */
+/* Prevent accidental text selection & mobile callouts across all UI chrome */
+html,
+body,
 button,
-.chip,
-.power-btn,
-.icon-btn,
-.tile-btn,
-.btn-primary,
-.btn-tonal,
-.btn-danger,
-.btn-pill-sm,
-.pass-eye-btn,
+button *,
+a,
+a *,
+label,
+label *,
+summary,
+[role="button"],
+[role="button"] *,
 .app-tile,
-.top-bar,
-.hero,
-.filter-bar,
-.reorder-bar,
-.lock-banner,
-.sheet-card,
-.sheet-head,
-.sheet-section-label,
-.mono-pill,
-.status-pill,
-.empty-state {
+.app-tile * {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -35,20 +26,25 @@ button,
 
 button svg,
 button img,
+a svg,
+a img,
 .power-btn span,
 .chip span,
-.tile-btn span {
+.tile-btn span,
+.mode-pill span {
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-user-drag: none;
 }
 
-/* Keep form inputs and diagnostic copy selectable */
-input,
+/* Keep text inputs and diagnostic copy selectable */
+input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
 textarea,
+pre,
 code,
-.form-error {
+.form-error,
+[contenteditable="true"] {
   user-select: text;
   -webkit-user-select: text;
   -webkit-touch-callout: default;

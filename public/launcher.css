@@ -229,9 +229,21 @@
     font-weight: 640;
   }
 
+  .app-grid.is-reordering {
+    gap: 24px 18px;
+    padding: 4px 10px;
+    justify-items: center;
+    align-items: start;
+  }
+
   .app-grid.is-reordering .app-tile {
+    width: 100%;
+    max-width: 86px;
     background: var(--surface-low);
-    padding: 10px 6px;
+    padding: 6px 4px;
+    gap: 7px;
+    justify-content: flex-start;
+    border-radius: 16px;
   }
 
   .app-grid.is-reordering .app-tile:not(.is-running) .app-logo-img {
@@ -239,13 +251,24 @@
   }
 
   .app-grid.is-reordering .tile-icon-box {
-    width: 52px;
-    height: 52px;
-    border-radius: 16px;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
   }
 
   .app-grid.is-reordering .app-logo-img {
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
+  }
+
+  .app-grid.is-reordering .live-dot {
+    bottom: -6px;
+    width: 18px;
+    height: 3px;
+  }
+
+  .app-grid.is-reordering .tile-name {
+    font-size: 0.76rem;
+    line-height: 1.18;
   }
 }
