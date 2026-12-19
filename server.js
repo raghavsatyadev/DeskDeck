@@ -9,7 +9,7 @@ import { createDiagnosticsManager } from './lib/diagnostics.js';
 import { getUserAccess, loadConfig, reorderApps } from './lib/config.js';
 import { readJsonBody, readRawBody, rejectIfCrossOriginPost, sendJson, serveStatic } from './lib/http-utils.js';
 import { getAppIconPath } from './lib/icons.js';
-import { isClientAllowed, normalizeIp, resolveWifiInterface } from './lib/network.js';
+import { isClientAllowed, isLoopback, normalizeIp, resolveWifiInterface } from './lib/network.js';
 import { getSystemStatus, runPowerAction, unlockWindowsWithPin } from './lib/system.js';
 import { createWebAuthnManager, isValidRpId } from './lib/webauthn.js';
 
@@ -22,15 +22,15 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 
 async function waitForWifi(serverConfig) {
   const retryDelayMs = 3000;
-  let announced = false;
+  let attempts = 0;
   while (true) {
     try {
       return resolveWifiInterface(serverConfig);
     } catch (err) {
-      if (!announced) {
-        console.log(`[wifi] Waiting for Wi-Fi interface... (${err.message})`);
-        announced = true;
+      if (attempts === 0 || attempts % 10 === 0) {
+        console.log(`[lan] Waiting for Wi-Fi or Ethernet interface... (${err.message})`);
       }
+      attempts += 1;
       await new Promise((r) => setTimeout(r, retryDelayMs));
     }
   }
@@ -261,6 +261,18 @@ async function main() {
         return sendJson(res, 200, system);
       }
 
+      const isDiagnosticsAdmin =
+        !config.users ||
+        (access.hasUserProfile &&
+          (config.users[session.username]?.apps === '*' ||
+            (access.permissions.unlock && access.permissions.powerActions.length > 0)));
+
+      if (pathname.startsWith('/api/diagnostics/')) {
+        if (!isDiagnosticsAdmin) {
+          return sendJson(res, 403, { error: 'Diagnostics access is restricted to admin users.' });
+        }
+      }
+
       if (pathname === '/api/diagnostics/state' && req.method === 'GET') {
         return sendJson(res, 200, diagnostics.getState());
       }
@@ -297,6 +309,13 @@ async function main() {
       if (pathname === '/api/system/unlock' && req.method === 'POST') {
         if (!access.permissions.unlock) {
           return sendJson(res, 403, { error: 'You do not have permission to unlock Windows.' });
+        }
+        if (!isHttps && !isLoopback(clientIp)) {
+          return sendJson(res, 403, {
+            error: httpsActive
+              ? `Windows unlock requires HTTPS. Open https://${httpsDomain}:${httpsPort} first.`
+              : 'Windows unlock requires HTTPS over the LAN. Run certificate setup first.',
+          });
         }
         const body = await readJsonBody(req);
         const system = await unlockWindowsWithPin(body.pin);
@@ -363,10 +382,15 @@ async function main() {
   };
 
   const wifiServer = http.createServer(handler);
-  wifiServer.on('error', (err) => console.error('[http]', err.message));
+  wifiServer.on('error', (err) => {
+    console.error('[http]', err.message);
+    if (err.code === 'EADDRINUSE' || err.code === 'EACCES') {
+      process.exit(1);
+    }
+  });
   wifiServer.listen(port, wifi.address, () => {
     console.log('');
-    console.log('  DeskDeck is running (Wi-Fi only)');
+    console.log('  DeskDeck is running (LAN only)');
     console.log(`  Interface : ${wifi.name} (${wifi.cidr})`);
     console.log(`  Phone URL : http://${wifi.address}:${port}`);
     if (allowLocalhost && wifi.address !== '127.0.0.1') {
@@ -395,20 +419,24 @@ async function main() {
   const certPath = path.join(CERTS_DIR, 'server.crt');
   const keyPath = path.join(CERTS_DIR, 'server.key');
   if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
-    const tlsOptions = {
-      cert: fs.readFileSync(certPath),
-      key: fs.readFileSync(keyPath),
-    };
-    const httpsWifiServer = https.createServer(tlsOptions, handler);
-    httpsWifiServer.on('error', (err) => console.warn('[https]', err.message));
-    httpsWifiServer.listen(httpsPort, wifi.address, () => {
-      httpsActive = true;
-      console.log(`  HTTPS URL : https://${httpsDomain}:${httpsPort}`);
-    });
-    if (allowLocalhost && wifi.address !== '127.0.0.1') {
-      const httpsLocal = https.createServer(tlsOptions, handler);
-      httpsLocal.listen(httpsPort, '127.0.0.1');
-      httpsLocal.on('error', () => {});
+    try {
+      const tlsOptions = {
+        cert: fs.readFileSync(certPath),
+        key: fs.readFileSync(keyPath),
+      };
+      const httpsWifiServer = https.createServer(tlsOptions, handler);
+      httpsWifiServer.on('error', (err) => console.warn('[https]', err.message));
+      httpsWifiServer.listen(httpsPort, wifi.address, () => {
+        httpsActive = true;
+        console.log(`  HTTPS URL : https://${httpsDomain}:${httpsPort}`);
+      });
+      if (allowLocalhost && wifi.address !== '127.0.0.1') {
+        const httpsLocal = https.createServer(tlsOptions, handler);
+        httpsLocal.listen(httpsPort, '127.0.0.1');
+        httpsLocal.on('error', () => {});
+      }
+    } catch (err) {
+      console.warn(`[https] Disabled — could not load TLS certificate/key: ${err.message}`);
     }
   }
 }

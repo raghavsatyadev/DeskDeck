@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listAuthUsers, removeAuthUser, saveAuthFile } from '../lib/auth.js';
@@ -11,6 +12,7 @@ const [first, second] = args;
 function usage() {
   console.error(`Usage:
   npm run set-auth -- <id> <password>     Add or update a user
+  npm run set-auth -- <id> --stdin        Read password from stdin (avoids shell history)
   npm run set-auth -- --list              List configured users
   npm run set-auth -- --remove <id>       Remove a user`);
 }
@@ -48,7 +50,9 @@ if (first === '--remove' || first === 'remove') {
 }
 
 const username = first.trim();
-const password = second;
+const password = second === '--stdin'
+  ? fs.readFileSync(0, 'utf8').replace(/\r?\n$/, '')
+  : second;
 
 if (!username || !password) {
   usage();
@@ -60,8 +64,8 @@ if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,31}$/.test(username)) {
   process.exit(1);
 }
 
-if (password.length < 4) {
-  console.error('Password should be at least 4 characters.');
+if (password.length < 8) {
+  console.error('Password must be at least 8 characters.');
   process.exit(1);
 }
 

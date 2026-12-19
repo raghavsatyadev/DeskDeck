@@ -157,12 +157,33 @@ export function initDiagnosticsUi({ showToast, openSheet, closeSheet }) {
     showToast('Local diagnostic logs cleared.');
   });
 
-  [kindSelect, titleInput, descInput, incEnv, incLogs].forEach((el) => el?.addEventListener('input', updatePreview));
+  [titleInput, descInput].forEach((el) => el?.addEventListener('input', updatePreview));
+  [kindSelect, incEnv, incLogs].forEach((el) => el?.addEventListener('change', updatePreview));
 
   copyBtn?.addEventListener('click', async () => {
-    const payload = currentPayload();
-    await navigator.clipboard?.writeText(payload.fullMarkdown);
-    showToast('Redacted report copied to clipboard.');
+    const text = currentPayload().fullMarkdown;
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;opacity:0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      }
+    } catch {
+      copied = false;
+    }
+    showToast(
+      copied ? 'Redacted report copied to clipboard.' : 'Could not copy automatically — select the preview text manually.',
+      !copied
+    );
   });
 
   submitBtn?.addEventListener('click', async () => {

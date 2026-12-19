@@ -4,7 +4,9 @@ param(
 )
 
 foreach ($p in $Ports) {
-    $ruleName = "DeskDeck Wi-Fi ($p)"
+    $oldRule = Get-NetFirewallRule -DisplayName "DeskDeck Wi-Fi ($p)" -ErrorAction SilentlyContinue
+    if ($oldRule) { Remove-NetFirewallRule -DisplayName "DeskDeck Wi-Fi ($p)" }
+    $ruleName = "DeskDeck LAN ($p)"
     $existing = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue
     if ($existing) { Remove-NetFirewallRule -DisplayName $ruleName }
     New-NetFirewallRule `
@@ -14,7 +16,7 @@ foreach ($p in $Ports) {
         -Protocol TCP `
         -LocalPort $p `
         -Profile Private `
-        -InterfaceType Wireless `
-        -Description "Allow mobile access to DeskDeck over private Wi-Fi only." | Out-Null
-    Write-Host "Firewall rule '$ruleName' created for Private Wi-Fi on TCP port $p."
+        -RemoteAddress LocalSubnet `
+        -Description "Allow mobile access to DeskDeck over the private local subnet (Wi-Fi or Ethernet)." | Out-Null
+    Write-Host "Firewall rule '$ruleName' created for Private local subnet on TCP port $p."
 }

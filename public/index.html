@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="dark light" />
     <script>try{if(localStorage.getItem('deskdeck_theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
     <meta id="meta-theme-color" name="theme-color" content="#14131A" />
+    <script>try{if(document.documentElement.dataset.theme==='light'){var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content','#FAF8F5');}}catch(e){}</script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>DeskDeck</title>
@@ -29,6 +30,7 @@
     <link rel="stylesheet" href="/home-modes.css" />
   </head>
   <body>
+    <a class="skip-link" href="#app">Skip to main content</a>
     <main id="app" class="app-shell">
       <!-- Login View -->
       <section id="login-view" class="login-view" hidden>
@@ -269,7 +271,7 @@
           <form id="pin-form" class="login-form" autocomplete="off">
             <div class="field">
               <label class="field-label" for="win-pin">Windows PIN or Password</label>
-              <input id="win-pin" class="masked-pin" name="pin_entry_once" type="text" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" required placeholder="Enter PIN or password" />
+              <input id="win-pin" class="masked-pin" name="pin_entry_once" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" required placeholder="Enter PIN or password" />
             </div>
             <button id="pin-submit-btn" type="submit" class="btn-primary btn-full">Unlock PC</button>
           </form>

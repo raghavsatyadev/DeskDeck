@@ -51,7 +51,7 @@ export function createPowerController({
   let lastOpener = null;
   let lastPingMs = null;
 
-  const SHEET_IDS = ['power-sheet', 'confirm-sheet', 'pin-sheet', 'https-sheet', 'diagnostics-sheet'];
+  const SHEET_IDS = ['power-sheet', 'confirm-sheet', 'pin-sheet', 'https-sheet', 'app-action-sheet', 'diagnostics-sheet'];
 
   function setDeckInert(isInert) {
     const deck = $('deck-view');

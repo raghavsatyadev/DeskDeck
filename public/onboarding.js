@@ -41,9 +41,11 @@ export function createOnboardingController({
     connection = 'checking';
     render();
     try {
-      const data = await api('/api/apps');
+      const endpoint = (state.apps || []).length > 0 ? '/api/system/status' : '/api/apps';
+      const data = await api(endpoint);
       if (Array.isArray(data.apps)) state.apps = data.apps;
       if (data.system) state.system = data.system;
+      else if (endpoint === '/api/system/status' && data && typeof data === 'object') state.system = data;
       connection = 'ok';
     } catch {
       connection = 'failed';
@@ -114,7 +116,13 @@ export function createOnboardingController({
     }
   }
 
-  function goTo(index) {
+  function goTo(index, { fromPop = false } = {}) {
+    if (!fromPop && index > stepIndex) {
+      window.history.pushState({ deskdeckOnbStep: index }, '');
+    } else if (!fromPop && index < stepIndex && window.history.state?.deskdeckOnbStep !== undefined) {
+      window.history.back();
+      return;
+    }
     stepIndex = index;
     render({ entering: true });
   }
@@ -247,6 +255,14 @@ export function createOnboardingController({
     });
 
     device.onInstallStateChange(() => { if (active) render(); });
+
+    window.addEventListener('popstate', () => {
+      if (!active) return;
+      if (document.querySelector('.sheet-backdrop:not([hidden])')) return;
+      if (stepIndex > 0) {
+        goTo(stepIndex - 1, { fromPop: true });
+      }
+    });
   }
 
   return { bind, open, isActive: () => active, render };
