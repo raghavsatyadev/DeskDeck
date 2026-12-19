@@ -1,28 +1,7 @@
 const PREFS_KEY = 'deskdeck_prefs_v1';
 
-export const GOAL_META = {
-  all_apps: {
-    id: 'all_apps',
-    label: 'Launch PC Apps',
-    shortLabel: 'All Apps',
-    tagline: 'Open, focus & close your Windows apps in one tap',
-    heroTitle: 'All Apps',
-  },
-  pc_control: {
-    id: 'pc_control',
-    label: 'Remote PC Control',
-    shortLabel: 'PC Control',
-    tagline: 'Unlock Windows with PIN, lock, or sleep fast',
-    heroTitle: 'PC Control',
-  },
-  first_setup: {
-    id: 'first_setup',
-    label: 'First-Time PC Setup',
-    shortLabel: 'All Apps',
-    tagline: 'Verify Wi-Fi, trust HTTPS, biometrics & install PWA',
-    heroTitle: 'All Apps',
-  },
-};
+/** Screen shown first. `first_setup` is an older stored value and opens the apps too. */
+const GOALS = ['all_apps', 'pc_control', 'first_setup'];
 
 const LEGACY_GOAL_MAP = {
   apps: 'all_apps',
@@ -45,7 +24,7 @@ export function loadPrefs() {
     if (!raw) return { ...DEFAULT_PREFS };
     const parsed = JSON.parse(raw);
     const mappedGoal = LEGACY_GOAL_MAP[parsed.goal] || parsed.goal;
-    const goal = GOAL_META[mappedGoal] ? mappedGoal : 'all_apps';
+    const goal = GOALS.includes(mappedGoal) ? mappedGoal : 'all_apps';
     const quickPowerAction = ['sleep', 'lock', 'unlock'].includes(parsed.quickPowerAction)
       ? parsed.quickPowerAction
       : 'sleep';

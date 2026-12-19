@@ -267,9 +267,11 @@
 .https-domain-pill {
   align-self: flex-start;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  height: auto;
+  min-height: 28px;
+  padding-block: 4px;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
 }
 
 .https-cta-link {

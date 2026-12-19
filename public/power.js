@@ -58,6 +58,8 @@ export function createPowerController({
     if (deck) deck.inert = isInert;
     const login = $('login-view');
     if (login) login.inert = isInert;
+    const guide = $('onboarding-view');
+    if (guide) guide.inert = isInert;
   }
 
   function closeAllSheets() {
@@ -188,6 +190,25 @@ export function createPowerController({
     const hapticsToggle = $('drawer-haptics-toggle');
     if (hapticsToggle && prefs) {
       hapticsToggle.checked = prefs.hapticsEnabled !== false;
+    }
+    const startRow = $('drawer-start-row');
+    if (startRow && prefs) {
+      startRow.hidden = !hasAnyPcControls;
+      $('drawer-start-toggle').checked = prefs.goal === 'pc_control';
+    }
+    const mainRow = $('drawer-main-action-row');
+    if (mainRow && prefs) {
+      const select = $('drawer-main-action');
+      const usable = { unlock: canUnlock, lock: allowedPower.has('lock'), sleep: allowedPower.has('sleep') };
+      for (const option of select.options) {
+        option.hidden = !usable[option.value];
+        option.disabled = !usable[option.value];
+      }
+      mainRow.hidden = Object.values(usable).filter(Boolean).length < 2;
+      // Same fallback as the PC Control page when the saved action is not allowed.
+      select.value = usable[prefs.quickPowerAction]
+        ? prefs.quickPowerAction
+        : usable.lock ? 'lock' : 'unlock';
     }
     const isDark = document.documentElement.dataset.theme !== 'light';
     const themeToggle = $('drawer-theme-toggle');
@@ -359,6 +380,18 @@ export function createPowerController({
       if (!prefs) return;
       prefs.hapticsEnabled = e.target.checked;
       if (prefs.hapticsEnabled) haptic(10);
+      onPrefsChange?.();
+    });
+
+    $('drawer-start-toggle')?.addEventListener('change', (e) => {
+      if (!prefs) return;
+      prefs.goal = e.target.checked ? 'pc_control' : 'all_apps';
+      onPrefsChange?.();
+    });
+
+    $('drawer-main-action')?.addEventListener('change', (e) => {
+      if (!prefs) return;
+      prefs.quickPowerAction = e.target.value;
       onPrefsChange?.();
     });
 

@@ -173,7 +173,10 @@ const launcher = createLauncherController({
 
 const power = createPowerController({
   $, state, api, haptic, showToast, refreshApps, prefs, device,
-  onPrefsChange: () => savePrefs(prefs),
+  onPrefsChange: () => {
+    savePrefs(prefs);
+    renderGrid();
+  },
   onToggleTheme: toggleTheme,
   onReorder: () => {
     state.homeMode = 'all_apps';

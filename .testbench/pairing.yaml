@@ -50,7 +50,7 @@
     - {action: click, target: "#http-setup-btn"}
     - {action: assert_visible, target: "#https-sheet"}
     - {action: wait, value: "1.8", note: "Hold HTTPS certificate sheet visible in recording for audit"}
-    - {action: assert_text, value: "Install Trusted HTTPS"}
+    - {action: assert_text, value: "Install the certificate"}
     - {action: assert_attr, target: "#https-download-ca-btn", value: "href=/deskdeck-ca.crt"}
     - {action: assert_attr, target: "#https-open-domain-btn", value: "href!=#"}
     - {action: assert_text, value: "nip.io"}
@@ -63,7 +63,7 @@
     - {action: assert_hidden, target: "#https-sheet"}
     - {action: assert_visible, target: "#login-view"}
   visual_expectations:
-    - "'Install Trusted HTTPS' bottom sheet with three numbered steps and a trusted domain pill"
+    - "'Install the certificate' bottom sheet with three numbered steps and the secure address"
     - "Sheet closes with the X button and again with Escape, leaving the login screen"
   forbidden_visuals:
     - "Sheet stuck open or backdrop left dimming the page"

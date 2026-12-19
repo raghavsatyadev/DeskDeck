@@ -73,7 +73,7 @@
         </div>
       </section>
 
-      <!-- Adaptive Onboarding View -->
+      <!-- Setup guide -->
       <section id="onboarding-view" class="onboarding-view" aria-label="DeskDeck setup guide" hidden></section>
 
       <!-- Deck View -->
@@ -178,8 +178,20 @@
               <input id="drawer-wakelock-toggle" type="checkbox" class="onb-switch" />
             </label>
             <label class="drawer-toggle-row">
-              <span>Tactile haptics</span>
+              <span>Vibration</span>
               <input id="drawer-haptics-toggle" type="checkbox" class="onb-switch" checked />
+            </label>
+            <label id="drawer-start-row" class="drawer-toggle-row" hidden>
+              <span>Start on PC Control</span>
+              <input id="drawer-start-toggle" type="checkbox" class="onb-switch" />
+            </label>
+            <label id="drawer-main-action-row" class="drawer-toggle-row" hidden>
+              <span>Main PC Control button</span>
+              <select id="drawer-main-action" class="drawer-select">
+                <option value="unlock">Unlock</option>
+                <option value="lock">Lock</option>
+                <option value="sleep">Sleep</option>
+              </select>
             </label>
             <button id="drawer-reorder-btn" type="button" class="power-btn power-btn-row" data-drawer="reorder">
               <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
@@ -187,11 +199,11 @@
             </button>
           </div>
 
-          <p class="sheet-section-label">Setup &amp; Onboarding</p>
+          <p class="sheet-section-label">Setup</p>
           <div class="power-grid">
             <button id="rerun-onboarding-btn" type="button" class="power-btn power-btn-row" data-drawer="onboarding">
               <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-              <span>Re-run Setup Guide</span>
+              <span>Open setup guide</span>
             </button>
             <button id="enroll-bio-btn" type="button" class="power-btn power-btn-row" data-power="enroll-bio">
               <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
@@ -268,12 +280,12 @@
       <div id="https-sheet" class="sheet-backdrop" hidden>
         <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="https-sheet-title">
           <div class="sheet-head">
-            <h2 id="https-sheet-title" class="sheet-title">Install Trusted HTTPS</h2>
+            <h2 id="https-sheet-title" class="sheet-title">Install the certificate</h2>
             <button id="https-close-btn" type="button" class="icon-btn" aria-label="Close">
               <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
           </div>
-          <p class="sheet-copy">Trust DeskDeck’s local Wi-Fi certificate once to install the standalone app and unlock with Face or Fingerprint.</p>
+          <p class="sheet-copy">Do this once per phone. Then you can install the app and sign in with your face or fingerprint.</p>
           <div class="https-steps">
             <a id="https-download-ca-btn" href="/deskdeck-ca.crt" download="deskdeck-ca.crt" class="power-btn power-btn-row power-btn-primary https-link-btn">
               <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -287,10 +299,10 @@
               <p id="https-device-hint" class="https-step-copy">Tap <strong>Keep</strong> if Chrome prompts, then open <strong>Settings</strong>, search <strong>CA certificate</strong>, tap <strong>Install anyway</strong>, and pick <code>deskdeck-ca.crt</code>.</p>
             </div>
             <div class="https-step-box">
-              <span class="https-step-title">3. Open trusted domain &amp; Install app</span>
+              <span class="https-step-title">3. Open the secure address and install the app</span>
               <p class="https-step-copy">In Chrome, tap <strong>⋮ → Install and create shortcut</strong> (or <strong>Add to Home screen</strong>) → <strong>Install</strong>.</p>
               <span id="https-domain-pill" class="mono-pill https-domain-pill">deskdeck.nip.io:8443</span>
-              <a id="https-open-domain-btn" href="#" class="btn-primary btn-full https-cta-link">Open Trusted HTTPS Deck</a>
+              <a id="https-open-domain-btn" href="#" class="btn-primary btn-full https-cta-link">Open secure address</a>
             </div>
           </div>
         </div>

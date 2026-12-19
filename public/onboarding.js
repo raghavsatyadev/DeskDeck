@@ -1,23 +1,27 @@
-import { GOAL_META, savePrefs } from '/prefs.js';
+import { savePrefs } from '/prefs.js';
 import {
   getLanConnectUrl,
-  renderBranchStep,
-  renderEssentialsStep,
-  renderGoalStep,
+  isComputerView,
+  renderConnectStep,
+  renderFeaturesStep,
+  renderPreferencesStep,
+  renderQrStep,
   renderReadyStep,
 } from '/onboarding-steps.js';
 import { registerPasskey } from '/webauthn.js';
 
 const LOCAL_PASSKEY_KEY = 'deskdeck_passkey_id';
-const STEPS = ['goal', 'branch', 'essentials', 'ready'];
+const PHONE_STEPS = ['features', 'connect', 'preferences', 'ready'];
+const COMPUTER_STEPS = ['features', 'qr'];
 
 export function createOnboardingController({
   $, state, api, haptic, showToast, prefs, device, onComplete, onOpenHttps, onToggleTheme,
 }) {
   let active = false;
   let stepIndex = 0;
-  let motionPaused = false;
-  let latencyMs = null;
+  let steps = PHONE_STEPS;
+  // 'checking' | 'ok' | 'failed'
+  let connection = 'checking';
   let pingBusy = false;
   let draft = { ...prefs };
 
@@ -31,74 +35,99 @@ export function createOnboardingController({
     return Boolean(p.unlock || (p.powerActions && p.powerActions.length > 0));
   }
 
-  async function runConnectionPing() {
+  async function checkConnection() {
     if (pingBusy) return;
     pingBusy = true;
+    connection = 'checking';
     render();
-    const start = performance.now();
     try {
       const data = await api('/api/apps');
-      latencyMs = Math.max(1, Math.round(performance.now() - start));
       if (Array.isArray(data.apps)) state.apps = data.apps;
       if (data.system) state.system = data.system;
-    } catch (err) {
-      latencyMs = null;
-      showToast(err.message || 'Could not reach PC', true);
+      connection = 'ok';
+    } catch {
+      connection = 'failed';
     } finally {
       pingBusy = false;
       render();
     }
   }
 
-  function render() {
+  function renderBody(step) {
+    const ctx = {
+      state,
+      draft,
+      device,
+      connection,
+      enrolled: isPasskeyEnrolled(),
+      computer: steps === COMPUTER_STEPS,
+      canPower: hasPowerPermissions(),
+      canVibrate: typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function',
+    };
+    switch (step) {
+      case 'features': return renderFeaturesStep(ctx);
+      case 'qr': return renderQrStep(ctx);
+      case 'connect': return renderConnectStep(ctx);
+      case 'preferences': return renderPreferencesStep(ctx);
+      default: return renderReadyStep(ctx);
+    }
+  }
+
+  function render({ entering = false } = {}) {
     const host = $('onboarding-view');
     if (!host || !active) return;
 
-    const step = STEPS[stepIndex];
-    const enrolled = isPasskeyEnrolled();
-    let bodyHtml = '';
-    if (step === 'goal') {
-      bodyHtml = renderGoalStep({ state, draft, latencyMs, motionPaused, canPower: hasPowerPermissions() });
-    } else if (step === 'branch') {
-      bodyHtml = renderBranchStep({ state, draft, latencyMs, pingBusy, motionPaused, enrolled });
-    } else if (step === 'essentials') {
-      bodyHtml = renderEssentialsStep({ state, draft, device, enrolled });
-    } else {
-      bodyHtml = renderReadyStep({ state, draft });
-    }
-
     const isFirst = stepIndex === 0;
-    const isLast = stepIndex === STEPS.length - 1;
+    const isLast = stepIndex === steps.length - 1;
+    // Redrawing in place must not drop keyboard focus.
+    const focusedEl = host.contains(document.activeElement) ? document.activeElement : null;
+    const focused = focusedEl?.dataset || {};
+    const focusKey = focused.onbAction
+      ? `[data-onb-action="${focused.onbAction}"]`
+      : focused.onbToggle ? `[data-onb-toggle="${focused.onbToggle}"]` : focusedEl ? '.onb-title' : null;
 
     host.innerHTML = `
-      <div class="onb-shell">
+      <div class="onb-shell${entering ? ' is-entering' : ''}">
         <header class="onb-top">
-          <div class="onb-dots" aria-label="Onboarding progress">
-            ${STEPS.map((s, idx) => `<span class="onb-dot${idx === stepIndex ? ' is-current' : idx < stepIndex ? ' is-done' : ''}"></span>`).join('')}
+          <div class="onb-dots" role="img" aria-label="Step ${stepIndex + 1} of ${steps.length}">
+            ${steps.map((s, idx) => `<span class="onb-dot${idx === stepIndex ? ' is-current' : idx < stepIndex ? ' is-done' : ''}"></span>`).join('')}
           </div>
-          <button type="button" class="onb-skip-btn" data-onb-action="skip">Skip</button>
+          ${isLast ? '' : '<button type="button" class="onb-skip-btn" data-onb-action="skip">Skip</button>'}
         </header>
-        <div class="onb-body">${bodyHtml}</div>
+        <div class="onb-body">${renderBody(steps[stepIndex])}</div>
         <footer class="onb-footer">
           ${isFirst
             ? '<span></span>'
             : '<button type="button" class="btn-tonal" data-onb-action="back">Back</button>'}
           <button type="button" class="btn-primary onb-next-btn" data-onb-action="${isLast ? 'finish' : 'next'}">
-            ${isLast ? 'Launch My Deck' : 'Continue'}
+            ${isLast ? 'Open DeskDeck' : 'Continue'}
           </button>
         </footer>
       </div>
     `;
+
+    if (entering) {
+      window.scrollTo(0, 0);
+      host.querySelector('.onb-title')?.focus({ preventScroll: true });
+    } else if (focusKey) {
+      (host.querySelector(focusKey) || host.querySelector('.onb-title'))?.focus({ preventScroll: true });
+    }
+  }
+
+  function goTo(index) {
+    stepIndex = index;
+    render({ entering: true });
   }
 
   function open(resetToStart = true) {
     draft = { ...prefs };
+    steps = isComputerView() ? COMPUTER_STEPS : PHONE_STEPS;
     if (resetToStart) stepIndex = 0;
     active = true;
     $('onboarding-view').hidden = false;
     $('deck-view').hidden = true;
-    render();
-    runConnectionPing();
+    render({ entering: true });
+    checkConnection();
   }
 
   function finish(commitDraft = true) {
@@ -116,14 +145,9 @@ export function createOnboardingController({
   }
 
   async function handleAction(action) {
-    if (action === 'toggle-motion') {
-      motionPaused = !motionPaused;
-      render();
-      return;
-    }
     if (action === 'ping') {
       haptic(10);
-      await runConnectionPing();
+      await checkConnection();
       return;
     }
     if (action === 'copy-lan-url') {
@@ -143,7 +167,7 @@ export function createOnboardingController({
           document.execCommand('copy');
           ta.remove();
         }
-        showToast('Copied LAN URL');
+        showToast('Address copied');
       } catch {
         showToast(`Open ${url} on your phone`);
       }
@@ -152,11 +176,6 @@ export function createOnboardingController({
     if (action === 'open-https') {
       haptic(10);
       onOpenHttps();
-      return;
-    }
-    if (action === 'toggle-theme') {
-      onToggleTheme();
-      setTimeout(render, 60);
       return;
     }
     if (action === 'install-pwa') {
@@ -173,7 +192,7 @@ export function createOnboardingController({
         if (res.credentialId) localStorage.setItem(LOCAL_PASSKEY_KEY, res.credentialId);
         state.webauthn.hasPasskeys = true;
         state.webauthn.credentialIds = [...(state.webauthn.credentialIds || []), res.credentialId].filter(Boolean);
-        showToast('Face / Fingerprint enabled');
+        showToast('Face or fingerprint sign-in is on');
         render();
       } catch (err) {
         showToast(err.message, !err.cancelled);
@@ -182,14 +201,12 @@ export function createOnboardingController({
     }
     if (action === 'back' && stepIndex > 0) {
       haptic(8);
-      stepIndex -= 1;
-      render();
+      goTo(stepIndex - 1);
       return;
     }
-    if (action === 'next' && stepIndex < STEPS.length - 1) {
+    if (action === 'next' && stepIndex < steps.length - 1) {
       haptic(10);
-      stepIndex += 1;
-      render();
+      goTo(stepIndex + 1);
       return;
     }
     if (action === 'finish') {
@@ -208,28 +225,6 @@ export function createOnboardingController({
     if (!host) return;
 
     host.addEventListener('click', (e) => {
-      const goalBtn = e.target.closest('[data-onb-goal]');
-      if (goalBtn) {
-        const nextGoal = goalBtn.dataset.onbGoal;
-        if (GOAL_META[nextGoal]) {
-          haptic(10);
-          draft.goal = nextGoal;
-          if (nextGoal === 'pc_control') {
-            draft.quickPowerAction = state.system?.locked ? 'unlock' : 'lock';
-          }
-          render();
-        }
-        return;
-      }
-
-      const powerBtn = e.target.closest('[data-onb-power]');
-      if (powerBtn) {
-        haptic(8);
-        draft.quickPowerAction = powerBtn.dataset.onbPower;
-        render();
-        return;
-      }
-
       const actBtn = e.target.closest('[data-onb-action]');
       if (actBtn) handleAction(actBtn.dataset.onbAction);
     });
@@ -238,6 +233,14 @@ export function createOnboardingController({
       const toggle = e.target.closest('[data-onb-toggle]');
       if (!toggle) return;
       const key = toggle.dataset.onbToggle;
+      if (key === 'darkTheme') {
+        onToggleTheme(toggle);
+        return;
+      }
+      if (key === 'startOnPower') {
+        draft.goal = toggle.checked ? 'pc_control' : 'all_apps';
+        return;
+      }
       draft[key] = toggle.checked;
       if (key === 'hapticsEnabled' && toggle.checked) haptic(10);
       if (key === 'keepAwake') device.setWakeLockEnabled(toggle.checked);

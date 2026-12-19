@@ -46,7 +46,7 @@ Protected by per-user login and Face / Fingerprint WebAuthn passkeys over local 
     </td>
     <td>
       <strong>Multi-User Access &amp; LAN-Only Security</strong><br>
-      Per-user app lists and power/unlock permissions, Dark/Light theme toggle, adaptive onboarding with a desktop LAN QR card, and opt-in local diagnostics for bug reports.
+      Per-user app lists and power/unlock permissions, Dark/Light theme toggle, a short setup guide with a QR code for your phone, and opt-in local diagnostics for bug reports.
     </td>
   </tr>
 </table>
@@ -109,7 +109,7 @@ DeskDeck auto-detects your Windows Wi-Fi adapter, binds only to that Wi-Fi IPv4 
 - **Start silently with Windows:** run `.\scripts\install-startup.ps1` once as Administrator (starts even on the Windows lock screen; logs go to `tmp/deskdeck.log`). Remove it later with `.\scripts\uninstall-startup.ps1`.
 - **Phone cannot reach the PC:** run `.\scripts\setup-firewall.ps1` once as Administrator to allow ports `8420` and `8443` on `Profile Private` and `InterfaceType Wireless`.
 - **Install on Android (standalone app + Face / Fingerprint passkeys):**
-  - **In-browser (no cable or ADB needed):** open `http://<wifi-ip>:8420` on your phone, tap **Install HTTPS certificate & app**, tap **1. Download `deskdeck-ca.crt`** (tap **Keep** if Chrome prompts), install it under **Settings -> Security & privacy -> More security & privacy -> Encryption & credentials -> Install a certificate -> CA certificate**, then return to Chrome, tap **Open Trusted HTTPS Deck**, and tap **Menu (⋮) -> Install and create shortcut (or Add to Home screen) -> Install**.
+  - **In-browser (no cable or ADB needed):** open `http://<wifi-ip>:8420` on your phone, tap **Install HTTPS certificate & app**, tap **1. Download `deskdeck-ca.crt`** (tap **Keep** if Chrome prompts), install it under **Settings -> Security & privacy -> More security & privacy -> Encryption & credentials -> Install a certificate -> CA certificate**, then return to Chrome, tap **Open secure address**, and tap **Menu (⋮) -> Install and create shortcut (or Add to Home screen) -> Install**.
   - **Over ADB (USB or Wireless Debugging):** run `npm run install:android -- -Device <phone-ip-or-serial> -OpenCertSettings` to push `deskdeck-ca.crt` to your phone's Downloads folder and open Security settings, trust the CA certificate, then run `npm run install:android -- -Device <phone-ip-or-serial> -OpenBrowser` and tap **Menu (⋮) -> Install and create shortcut -> Install** in Chrome.
 
 ## Wi-Fi only protection
