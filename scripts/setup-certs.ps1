@@ -43,6 +43,32 @@ if ($ForceNewCA -or !(Test-Path $caKey) -or !(Test-Path $caCrt)) {
     if ($LASTEXITCODE -ne 0) { throw "Failed to generate Root CA" }
 }
 
+$extraDns = @()
+$configFile = Join-Path $projectDir "config.json"
+if (Test-Path $configFile) {
+    try {
+        $cfg = Get-Content $configFile -Raw | ConvertFrom-Json
+        if ($cfg.httpsProxies) {
+            foreach ($prop in $cfg.httpsProxies.PSObject.Properties) {
+                if ($prop.Name -match '^[a-z0-9][a-z0-9-]{0,31}$') {
+                    $extraDns += "$($prop.Name).$dashedIp.nip.io"
+                }
+            }
+        }
+    } catch { }
+}
+
+$dnsLines = @(
+    "DNS.1 = $domain"
+    "DNS.2 = $hostLocal"
+    "DNS.3 = localhost"
+)
+$dnsIdx = 4
+foreach ($d in $extraDns) {
+    $dnsLines += "DNS.$dnsIdx = $d"
+    $dnsIdx++
+}
+
 $extContent = @"
 authorityKeyIdentifier=keyid,issuer
 basicConstraints=CA:FALSE
@@ -51,9 +77,7 @@ extendedKeyUsage=serverAuth
 subjectAltName=@alt_names
 
 [alt_names]
-DNS.1 = $domain
-DNS.2 = $hostLocal
-DNS.3 = localhost
+$($dnsLines -join "`r`n")
 IP.1 = $WifiIp
 IP.2 = 127.0.0.1
 "@

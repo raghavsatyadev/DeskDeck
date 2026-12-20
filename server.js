@@ -10,6 +10,7 @@ import { getUserAccess, loadConfig, reorderApps } from './lib/config.js';
 import { readJsonBody, readRawBody, rejectIfCrossOriginPost, sendJson, serveStatic } from './lib/http-utils.js';
 import { getAppIconPath } from './lib/icons.js';
 import { isClientAllowed, isLoopback, normalizeIp, resolveWifiInterface } from './lib/network.js';
+import { handleHttpsProxy, matchHttpsProxy } from './lib/proxy.js';
 import { getSystemStatus, runPowerAction, unlockWindowsWithPin } from './lib/system.js';
 import { createWebAuthnManager, isValidRpId } from './lib/webauthn.js';
 
@@ -69,6 +70,13 @@ async function main() {
     const rpId = url.hostname;
     const pathname = url.pathname;
     const expectedOrigin = url.origin;
+
+    if (isHttps) {
+      const proxyEntry = matchHttpsProxy(url.hostname, loadConfig(CONFIG_PATH).httpsProxies);
+      if (proxyEntry) {
+        return handleHttpsProxy(req, res, proxyEntry, __dirname);
+      }
+    }
 
     if (rejectIfCrossOriginPost(req, res, pathname, expectedOrigin)) {
       return;
@@ -429,6 +437,9 @@ async function main() {
       httpsWifiServer.listen(httpsPort, wifi.address, () => {
         httpsActive = true;
         console.log(`  HTTPS URL : https://${httpsDomain}:${httpsPort}`);
+        for (const key of Object.keys(initialConfig.httpsProxies || {})) {
+          console.log(`  Proxy URL : https://${key}.${dashedIp}.nip.io:${httpsPort}`);
+        }
       });
       if (allowLocalhost && wifi.address !== '127.0.0.1') {
         const httpsLocal = https.createServer(tlsOptions, handler);
