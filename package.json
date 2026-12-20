@@ -1,6 +1,6 @@
 {
   "name": "deskdeck",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Wi-Fi-only mobile web deck to open and close Windows desktop apps, configured via config.json.",
   "type": "module",
   "main": "server.js",
