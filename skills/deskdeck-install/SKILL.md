@@ -2,7 +2,7 @@
 name: deskdeck-install
 description: >-
   Install, configure, and verify DeskDeck end-to-end on a Windows PC and an Android phone
-  (HTTPS Root CA generation and trust, Windows private Wi-Fi firewall, silent SYSTEM startup,
+  (HTTPS Root CA generation and trust, Windows private Wi-Fi firewall, silent startup,
   app/user wiring, and Chrome standalone PWA + WebAuthn passkey installation over ADB or manual Wi-Fi).
   Use whenever the user asks to install, set up, pair, or deploy DeskDeck on Windows and/or Android.
 ---
@@ -13,7 +13,7 @@ Use this runbook to set up DeskDeck on a **Windows PC** (server, HTTPS certs, fi
 
 ## Safety & Fresh-Clone Gate
 
-- If the user just cloned DeskDeck for the first time and has not yet approved running commands, review `package.json`, `server.js`, `lib/`, `scripts/`, `win/`, and `public/` first, summarize what DeskDeck binds and modifies (LAN-only ports `8420`/`8443`, `certs/`, Windows Private LocalSubnet firewall rules, optional `SYSTEM` `AtStartup` scheduled task running from the project folder with admin-only data in `%ProgramData%\DeskDeck`), and get explicit user approval before running scripts.
+- If the user just cloned DeskDeck for the first time and has not yet approved running commands, review `package.json`, `server.js`, `lib/`, `scripts/`, `win/`, and `public/` first, summarize what DeskDeck binds and modifies (LAN-only ports `8420`/`8443`, `certs/`, Windows Private LocalSubnet firewall rules, two optional `AtStartup` scheduled tasks: the server with normal user rights from the project folder, and a small `SYSTEM` broker from `%ProgramFiles%\DeskDeckBroker`, with data in `%ProgramData%\DeskDeck`), and get explicit user approval before running scripts.
 - If DeskDeck is already installed/running on Windows and the user only asks to install on an Android phone, skip directly to **Phase 2: Android Phone Install**.
 
 ---
@@ -73,11 +73,11 @@ Both scripts require **Administrator** privileges (`#Requires -RunAsAdministrato
   ```powershell
   Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PWD\scripts\setup-firewall.ps1`""
   ```
-- **Start silently with Windows (even on the lock screen before sign-in, as `SYSTEM` `AtStartup`):**
+- **Start silently with Windows (even on the lock screen before sign-in):**
   ```powershell
   Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PWD\scripts\install-startup.ps1`""
   ```
-  This runs `server.js` directly from the project folder (so you or AI agents can edit the code in place) and stores live data (`config.json`, `auth.json`, `passkeys.json`, `revoked-sessions.json`, `certs/`) in `%ProgramData%\DeskDeck` with admin-only ACLs. Note that any program running as the user can edit code that runs with elevated (`SYSTEM`) rights. *(If the user prefers manual runs instead of background startup, start with `npm start`.)*
+  This runs `server.js` directly from the project folder (so you or AI agents can edit the code in place) and stores live data (`config.json`, `auth.json`, `passkeys.json`, `revoked-sessions.json`, `certs/`) in `%ProgramData%\DeskDeck`, readable only by the user, administrators and `SYSTEM`. The server has normal user rights; only the locked broker in `%ProgramFiles%\DeskDeckBroker` is `SYSTEM`. A program running as the user can still edit the server code, which could then read a PIN sent from the phone. *(If the user prefers manual runs instead of background startup, start with `npm start`.)*
 
 ### 5. Verify Windows server
 

@@ -21,8 +21,12 @@ namespace DeskHelper
             }
             try
             {
+                if (Broker.ShouldForward(args[0].ToLowerInvariant())) return Broker.Forward(args);
                 switch (args[0].ToLowerInvariant())
                 {
+                    case "serve": return ServerHost.Serve(args.Skip(1).ToArray());
+                    case "check-limited": return ServerHost.CheckLimited(args.Skip(1).ToArray());
+                    case "broker": return Broker.Run(args.Skip(1).ToArray());
                     case "status": return RunStatus();
                     case "unlock": return RunUnlockDispatcher();
                     case "unlock-worker": return RunUnlockWorker();
@@ -88,7 +92,7 @@ namespace DeskHelper
 
         private static int RunUnlockDispatcher()
         {
-            string pin = Console.In.ReadToEnd().TrimEnd('\r', '\n');
+            string pin = Broker.ReadInput().TrimEnd('\r', '\n');
             if (string.IsNullOrEmpty(pin)) throw new InvalidOperationException("PIN is required on stdin.");
 
             uint sessionId = Win32.WTSGetActiveConsoleSessionId();
@@ -166,15 +170,12 @@ namespace DeskHelper
 
         private static int RunUnlockWorker()
         {
-            string pin = Console.In.ReadToEnd().TrimEnd('\r', '\n');
+            string pin = Broker.ReadInput().TrimEnd('\r', '\n');
             if (string.IsNullOrEmpty(pin)) return 1;
             uint sessionId = (uint)Process.GetCurrentProcess().SessionId;
 
             IntPtr inputDesk = Win32.OpenInputDesktop(0, false, 0x01FF);
-            if (inputDesk != IntPtr.Zero)
-            {
-                Win32.SetThreadDesktop(inputDesk);
-            }
+            if (inputDesk != IntPtr.Zero) Win32.SetThreadDesktop(inputDesk);
 
             try
             {
@@ -436,7 +437,7 @@ namespace DeskHelper
 
         private static void RunShutdownExe(string args)
         {
-            using (var p = Process.Start(new ProcessStartInfo("shutdown.exe", args) { CreateNoWindow = true, UseShellExecute = false }))
+            using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), args) { CreateNoWindow = true, UseShellExecute = false }))
             {
                 if (p == null) throw new InvalidOperationException("Failed to start shutdown.exe");
                 p.WaitForExit(3000);
@@ -469,7 +470,7 @@ namespace DeskHelper
         }
 
         // Proper Windows CommandLineToArgvW quoting (handles spaces, quotes, and trailing backslashes)
-        private static string Quote(string arg)
+        internal static string Quote(string arg)
         {
             if (string.IsNullOrEmpty(arg)) return "\"\"";
             var sb = new StringBuilder();

@@ -1,10 +1,12 @@
 #Requires -RunAsAdministrator
 param(
     [switch]$SyncConfig,
-    [switch]$CleanProjectSecrets
+    [switch]$CleanProjectSecrets,
+    [string]$OwnerUser = ""
 )
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "protect-data-dir.ps1")
+. (Join-Path $PSScriptRoot "startup-tasks.ps1")
 
 $projectDir = Split-Path -Parent $PSScriptRoot
 $taskName = "DeskDeck"
@@ -13,6 +15,7 @@ $dataDir = Join-Path $env:ProgramData "DeskDeck"
 $nodeExe = (Get-Command node.exe -ErrorAction Stop).Source
 $serverJs = Join-Path $projectDir "server.js"
 $helperSrc = Join-Path $projectDir "win\DeskHelper.exe"
+$owner = Resolve-DeskDeckOwner -UserName $OwnerUser
 $vbsScript = Join-Path $projectDir "scripts\start-hidden.vbs"
 $vbsTmpDir = Join-Path $projectDir "tmp"
 $vbsStopFile = Join-Path $vbsTmpDir "stop-deskdeck"
@@ -31,6 +34,9 @@ if ($legacyInstallDir) { $targetServerPaths.Add((Join-Path $legacyInstallDir "se
 $targetLauncherPaths.Add($launcherCmd)
 
 $existingTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+$previousTaskXml = if ($existingTask) { Export-ScheduledTask -TaskName $taskName } else { "" }
+$previousLauncher = if (Test-Path -LiteralPath $launcherCmd) { [System.IO.File]::ReadAllText($launcherCmd) } else { "" }
+$hadBroker = [bool](Get-ScheduledTask -TaskName $brokerTaskName -ErrorAction SilentlyContinue)
 if ($existingTask) {
     foreach ($act in $existingTask.Actions) {
         if ($act.WorkingDirectory) {
@@ -110,9 +116,9 @@ try {
         [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($startupShortcut, 'OnlyErrorDialogs', 'SendToRecycleBin')
     }
 
-    # Create admin-write-only data directory for config, passkeys, certs, and logs (leave project code editable)
+    # Create the data directory for config, passkeys, certs, and logs: only this user, admins and SYSTEM can open it
     New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
-    Protect-DeskDeckDataDir -Path $dataDir
+    Protect-DeskDeckDataDir -Path $dataDir -ExtraAllowedSids @($owner.Sid)
 
     # Back up existing config.json before -SyncConfig overwrites it
     if ($SyncConfig) {
@@ -184,6 +190,7 @@ try {
 @echo off
 setlocal EnableDelayedExpansion
 set "DESKDECK_DATA_DIR=$dataDir"
+set "DESKDECK_BROKER=1"
 set "STOP_FILE=$stopFile"
 set /a DELAY=2
 
@@ -214,29 +221,32 @@ goto loop
     [System.IO.File]::WriteAllText($launcherCmd, $cmdBody, (New-Object System.Text.UTF8Encoding($false)))
 
     # Lock down ownership and ACLs recursively on ProgramData secrets/config/certs only (project code remains editable)
-    Protect-DeskDeckDataDir -Path $dataDir
+    Protect-DeskDeckDataDir -Path $dataDir -ExtraAllowedSids @($owner.Sid)
 
-    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument "/c `"$launcherCmd`"" -WorkingDirectory $projectDir
+    # The admin-owned helper drops admin rights, then starts run-service.cmd. The .NET variables are cleared
+    # first because a program running as the user could set them to load its own code into the helper.
+    $clearEnv = (@('COR_ENABLE_PROFILING', 'COR_PROFILER', 'COR_PROFILER_PATH', 'COR_PROFILER_PATH_64', 'COMPLUS_Version', 'COMPLUS_InstallRoot') | ForEach-Object { "set `"$_=`"&" }) -join ''
+    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument "/d /c $clearEnv`"$brokerExe`" serve `"$launcherCmd`" `"$projectDir`"" -WorkingDirectory $env:SystemRoot
     $trigger = New-ScheduledTaskTrigger -AtStartup
-    $principal = New-ScheduledTaskPrincipal -UserId "NT AUTHORITY\SYSTEM" -LogonType ServiceAccount -RunLevel Highest
-    $settings = New-ScheduledTaskSettingsSet `
-        -AllowStartIfOnBatteries `
-        -DontStopIfGoingOnBatteries `
-        -ExecutionTimeLimit ([TimeSpan]::Zero) `
-        -RestartCount 5 `
-        -RestartInterval (New-TimeSpan -Minutes 1)
+    # S4U starts before sign-in without a stored password
+    $principal = New-ScheduledTaskPrincipal -UserId $owner.Name -LogonType S4U -RunLevel Limited
 
     Register-ScheduledTask `
         -TaskName $taskName `
         -Action $action `
         -Trigger $trigger `
         -Principal $principal `
-        -Settings $settings `
-        -Description "DeskDeck Wi-Fi desktop app launcher & lock-screen unlock service (AtStartup as SYSTEM)" `
+        -Settings (New-DeskDeckTaskSettings) `
+        -Description "DeskDeck Wi-Fi desktop app launcher & lock-screen unlock server (AtStartup as $($owner.Name), normal rights)" `
         -Force | Out-Null
+
+    Install-DeskDeckBroker -HelperSource $helperSrc -OwnerSid $owner.Sid
 
     Remove-Item -Path $stopFile -Force -ErrorAction SilentlyContinue
     Start-ScheduledTask -TaskName $taskName
+    $port = 8420
+    try { $configured = [int](Get-Content -LiteralPath $cfgDst -Raw | ConvertFrom-Json).server.port; if ($configured) { $port = $configured } } catch { }
+    Wait-DeskDeckServer -TaskName $taskName -ServerJs $serverJs -OwnerSid $owner.Sid -Port $port
     $taskStarted = $true
 } catch {
     if (Test-Path $stopFile) {
@@ -244,8 +254,12 @@ goto loop
     }
     if ($existingTask -and -not $taskStarted) {
         try {
+            Stop-DeskDeckServer -TaskName $taskName -ServerJs $serverJs -LauncherCmd $launcherCmd
+            if ($hadBroker) { Start-ScheduledTask -TaskName $brokerTaskName -ErrorAction SilentlyContinue } else { Uninstall-DeskDeckBroker }
+            if ($previousLauncher) { [System.IO.File]::WriteAllText($launcherCmd, $previousLauncher, (New-Object System.Text.UTF8Encoding($false))) }
+            Register-ScheduledTask -TaskName $taskName -Xml $previousTaskXml -Force -ErrorAction Stop | Out-Null
             Start-ScheduledTask -TaskName $taskName -ErrorAction Stop
-            Write-Warning "Install failed; restarted previous Scheduled Task '$taskName'."
+            Write-Warning "Install failed; put back and restarted the previous Scheduled Task '$taskName'."
         } catch {
             Write-Warning "Install failed and could not restart previous Scheduled Task '$taskName': $($_.Exception.Message)"
         }
@@ -304,9 +318,10 @@ if ($projectSecretFiles.Count -gt 0) {
         }
     } else {
         $listed = ($projectSecretFiles | ForEach-Object { $_.Rel }) -join ", "
-        Write-Warning "User-readable secret copies remain in '$projectDir': $listed. Re-run with -CleanProjectSecrets and then empty the Recycle Bin so secrets live only in admin-only '$dataDir'."
+        Write-Warning "User-readable secret copies remain in '$projectDir': $listed. Re-run with -CleanProjectSecrets and then empty the Recycle Bin so secrets live only in '$dataDir'."
     }
 }
 
-Write-Host "Registered and started SYSTEM AtStartup Scheduled Task '$taskName' running from '$projectDir'."
-Write-Host "Secrets, config, passkeys, certs, and logs are protected in '$dataDir' (admin-only ACLs)."
+Write-Host "Started Scheduled Task '$taskName' as '$($owner.Name)' with normal rights, running from '$projectDir'."
+Write-Host "Started Scheduled Task '$brokerTaskName' as SYSTEM, running from '$brokerDir'."
+Write-Host "Config, passkeys, certs, and logs are in '$dataDir' (only '$($owner.Name)', administrators and SYSTEM can open it)."

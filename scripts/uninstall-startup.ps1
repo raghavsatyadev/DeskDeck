@@ -1,4 +1,5 @@
 #Requires -RunAsAdministrator
+. (Join-Path $PSScriptRoot "startup-tasks.ps1")
 $projectDir = Split-Path -Parent $PSScriptRoot
 $legacyInstallDir = if ($env:ProgramFiles) { Join-Path $env:ProgramFiles "DeskDeck" } else { "" }
 $dataDir = Join-Path $env:ProgramData "DeskDeck"
@@ -89,6 +90,9 @@ while ((Get-Date) -lt $deadline) {
     if (-not $stillRunning) { break }
     Start-Sleep -Milliseconds 250
 }
+
+try { Uninstall-DeskDeckBroker }
+catch { Write-Warning "Could not fully remove the DeskDeck Broker: $($_.Exception.Message)" }
 
 if ($legacyInstallDir -and (Test-Path $legacyInstallDir)) {
     try {
