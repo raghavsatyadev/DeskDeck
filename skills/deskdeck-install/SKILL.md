@@ -13,7 +13,7 @@ Use this runbook to set up DeskDeck on a **Windows PC** (server, HTTPS certs, fi
 
 ## Safety & Fresh-Clone Gate
 
-- If the user just cloned DeskDeck for the first time and has not yet approved running commands, review `package.json`, `server.js`, `lib/`, `scripts/`, `win/`, and `public/` first, summarize what DeskDeck binds and modifies (Wi-Fi-only ports `8420`/`8443`, `certs/`, Windows Private Wireless firewall rules, optional `SYSTEM` `AtStartup` scheduled task), and get explicit user approval before running scripts.
+- If the user just cloned DeskDeck for the first time and has not yet approved running commands, review `package.json`, `server.js`, `lib/`, `scripts/`, `win/`, and `public/` first, summarize what DeskDeck binds and modifies (LAN-only ports `8420`/`8443`, `certs/`, Windows Private LocalSubnet firewall rules, optional `SYSTEM` `AtStartup` scheduled task running from the project folder with admin-only data in `%ProgramData%\DeskDeck`), and get explicit user approval before running scripts.
 - If DeskDeck is already installed/running on Windows and the user only asks to install on an Android phone, skip directly to **Phase 2: Android Phone Install**.
 
 ---
@@ -22,7 +22,7 @@ Use this runbook to set up DeskDeck on a **Windows PC** (server, HTTPS certs, fi
 
 ### 1. Check prerequisites and current state
 
-1. Verify **Node.js 20+** (`node -v`) and an active **Wi-Fi IPv4** adapter:
+1. Verify **Node.js 22+** (`node -v`) and an active **Wi-Fi or Ethernet IPv4** adapter:
    ```powershell
    node -v
    Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -match 'wi-?fi|wlan|wireless' }
@@ -45,7 +45,7 @@ Use this runbook to set up DeskDeck on a **Windows PC** (server, HTTPS certs, fi
    npm run apps -- discover
    npm run apps -- list
    ```
-   Configure multi-user app lists and power/unlock permissions under `"users"` in `config.json` if multiple people use the PC. Both `config.json` and `auth.json` hot-reload without restarting the server.
+   Configure multi-user app lists and power/unlock permissions under `"users"` in `config.json` if multiple people use the PC. Both `config.json` and `auth.json` hot-reload without restarting the server. Once installed as a Windows service (`install-startup.ps1`), `set-auth`, `apps`, `setup:certs`, and `install:android` default to `%ProgramData%\DeskDeck` and print which data folder they edit (override with `DESKDECK_DATA_DIR`).
 
 ### 3. Build native Windows helper & HTTPS certificates
 
@@ -69,7 +69,7 @@ Use this runbook to set up DeskDeck on a **Windows PC** (server, HTTPS certs, fi
 
 Both scripts require **Administrator** privileges (`#Requires -RunAsAdministrator`):
 
-- **Private Wi-Fi firewall rules (TCP `8420` & `8443`, `Profile Private`, `InterfaceType Wireless` only):**
+- **Private LAN firewall rules (TCP `8420` & `8443`, `Profile Private`, `RemoteAddress LocalSubnet` — covers both Wi-Fi and Ethernet):**
   ```powershell
   Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PWD\scripts\setup-firewall.ps1`""
   ```
@@ -77,7 +77,7 @@ Both scripts require **Administrator** privileges (`#Requires -RunAsAdministrato
   ```powershell
   Start-Process powershell -Verb RunAs -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PWD\scripts\install-startup.ps1`""
   ```
-  *(If the user prefers manual runs instead of background startup, start with `npm start`.)*
+  This runs `server.js` directly from the project folder (so you or AI agents can edit the code in place) and stores live data (`config.json`, `auth.json`, `passkeys.json`, `revoked-sessions.json`, `certs/`) in `%ProgramData%\DeskDeck` with admin-only ACLs. Note that any program running as the user can edit code that runs with elevated (`SYSTEM`) rights. *(If the user prefers manual runs instead of background startup, start with `npm start`.)*
 
 ### 5. Verify Windows server
 
@@ -126,18 +126,17 @@ DeskDeck can be installed on Android either **automatically over ADB** (USB or W
 4. **Verify & enable biometrics (optional):**
    Open **DeskDeck** from the Android Home Screen, sign in once with ID & password, tap the **PC Controls / Account** button (top right), and tap **Enable Face / Fingerprint** to register a WebAuthn passkey.
 
-### Option B: Built-in HTTP Setup Sheet (No ADB needed)
+### Option B: Built-in HTTP `/setup` Page (No ADB needed)
 
-DeskDeck serves its own CA certificate and guided setup sheet directly on the plain HTTP Wi-Fi URL:
+DeskDeck serves its own CA certificate and guided setup page directly on plain HTTP (`/setup`):
 
-1. Open `http://<wifi-ip>:8420` in Chrome on the Android phone (same Wi-Fi).
-2. Tap **Install HTTPS certificate & app** below the login card (or **Install HTTPS for Face / Fingerprint** inside PC Controls after signing in).
-3. Tap **1. Download `deskdeck-ca.crt`** (tap **Keep** if Chrome prompts on the `.crt` download).
-4. Trust the certificate in Android Settings:
+1. Open `http://<wifi-ip>:8420` (or `http://<wifi-ip>:8420/setup`) in Chrome on the Android phone (same Wi-Fi). When HTTPS is active with a valid certificate, HTTP `/` automatically forwards phones that already trust the CA to HTTPS and shows the setup page on new phones.
+2. Tap **1. Download `deskdeck-ca.crt`** (tap **Keep** if Chrome prompts on the `.crt` download).
+3. Trust the certificate in Android Settings:
    - **Pixel / Stock Android:** **Settings → Security & privacy → More security & privacy → Encryption & credentials → Install a certificate → CA certificate → Install anyway** → confirm phone PIN/biometrics → pick `deskdeck-ca.crt` (shown under **Recent files** or **Downloads**).
    - **Xiaomi / HyperOS / Samsung One UI:** **Settings** → search **CA certificate** (or **Other security settings → Install from device storage → CA certificate**) → confirm PIN/biometrics → pick `deskdeck-ca.crt`.
-5. Return to Chrome and tap **Open Trusted HTTPS Deck** (`https://deskdeck.<dashed-ip>.nip.io:8443`) right inside the sheet.
-6. Tap Chrome's **Menu (⋮) → Install and create shortcut** (or **Add to Home screen**) **→ Install**, then sign in and enable **Face / Fingerprint** under **PC Controls**.
+4. Return to Chrome and tap **2. Open secure DeskDeck** (`https://deskdeck.<dashed-ip>.nip.io:8443`) on the `/setup` page.
+5. Tap Chrome's **Menu (⋮) → Install and create shortcut** (or **Add to Home screen**) **→ Install**, then sign in and enable **Face / Fingerprint** under **PC Controls**.
 
 ### Unlisted Android Devices (Vivo, OPPO, OnePlus, Realme, Motorola, etc.)
 

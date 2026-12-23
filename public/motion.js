@@ -1,6 +1,6 @@
 const sheetCloseTimers = new WeakMap();
 const onceClassTimers = new WeakMap();
-const SELECTABLE_SELECTOR = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]), textarea, pre, code, .form-error, [contenteditable="true"]';
+const SELECTABLE_SELECTOR = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]), textarea, pre, code, .mono-pill, .form-error, [contenteditable="true"]';
 
 export function installTouchSelectionGuard() {
   if (typeof document === 'undefined') return;

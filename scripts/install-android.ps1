@@ -2,6 +2,7 @@ param(
     [string]$Device = "",
     [int]$HttpPort = 8420,
     [int]$HttpsPort = 8443,
+    [string]$DataDir = "",
     [switch]$OpenCertSettings,
     [switch]$OpenBrowser,
     [switch]$StageOnly
@@ -9,7 +10,30 @@ param(
 
 $ErrorActionPreference = "Stop"
 $projectDir = Split-Path -Parent $PSScriptRoot
-$certsDir = Join-Path $projectDir "certs"
+$installedDataDir = if ($env:ProgramData) { Join-Path $env:ProgramData "DeskDeck" } else { "" }
+$legacyServer = if ($env:ProgramFiles) { Join-Path $env:ProgramFiles "DeskDeck\server.js" } else { "" }
+$hasInstall = $false
+if (-not $DataDir -and -not $env:DESKDECK_DATA_DIR -and $installedDataDir -and (Test-Path -LiteralPath $installedDataDir)) {
+    try {
+        $null = Get-ChildItem -LiteralPath $installedDataDir -Force -ErrorAction Stop
+    } catch [System.UnauthorizedAccessException] {
+        throw "Installed DeskDeck data folder '$installedDataDir' is not readable from a non-elevated shell. Re-run in an Administrator PowerShell, or pass -DataDir / DESKDECK_DATA_DIR to target another folder."
+    } catch {
+        if ($_.Exception.Message -match 'Access.*denied|UnauthorizedAccess') {
+            throw "Installed DeskDeck data folder '$installedDataDir' is not readable from a non-elevated shell. Re-run in an Administrator PowerShell, or pass -DataDir / DESKDECK_DATA_DIR to target another folder."
+        }
+        throw
+    }
+    $hasInstall = (
+        (Test-Path (Join-Path $installedDataDir "run-service.cmd")) -or
+        (Test-Path (Join-Path $installedDataDir "config.json")) -or
+        (Test-Path (Join-Path $installedDataDir "auth.json")) -or
+        ($legacyServer -and (Test-Path $legacyServer))
+    )
+}
+$baseDataDir = if ($DataDir) { $DataDir } elseif ($env:DESKDECK_DATA_DIR) { $env:DESKDECK_DATA_DIR } elseif ($hasInstall) { $installedDataDir } else { $projectDir }
+Write-Host "Data folder: $baseDataDir"
+$certsDir = Join-Path $baseDataDir "certs"
 $caCrt = Join-Path $certsDir "deskdeck-ca.crt"
 $srvCrt = Join-Path $certsDir "server.crt"
 
@@ -55,7 +79,7 @@ try {
 if (-not $certToPush) {
     if (!(Test-Path $caCrt) -or !(Test-Path $srvCrt)) {
         Write-Host "Generating HTTPS certificates for $httpsUrl ..."
-        & (Join-Path $PSScriptRoot "setup-certs.ps1") -WifiIp $wifiIp
+        & (Join-Path $PSScriptRoot "setup-certs.ps1") -WifiIp $wifiIp -DataDir $baseDataDir
     }
     $certToPush = $caCrt
 }

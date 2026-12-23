@@ -47,38 +47,48 @@ export function renderPowerHomePanel(panel, { homeMode, state, prefs, reordering
   panel.hidden = !show;
   if (!show) return;
 
-  const locked = Boolean(state.system?.locked);
-  const primaryAction = locked && perms.unlock
-    ? { id: 'unlock', label: 'Unlock with PIN', title: 'Windows is locked', sub: 'Send your PIN directly to the lock screen' }
-    : prefs.quickPowerAction === 'unlock' && perms.unlock
-      ? { id: 'unlock', label: 'Unlock with PIN', title: 'Windows desktop ready', sub: 'Send your PIN directly whenever Windows locks' }
-      : allowed.has(prefs.quickPowerAction)
-        ? {
-            id: prefs.quickPowerAction,
-            label: prefs.quickPowerAction === 'lock' ? 'Lock PC' : 'Sleep PC',
-            title: 'Windows desktop ready',
-            sub: 'One-tap power control over your local Wi-Fi',
-          }
-        : allowed.has('lock')
-          ? { id: 'lock', label: 'Lock PC', title: 'Windows desktop ready', sub: 'Secure your desktop in one tap' }
-          : { id: 'unlock', label: 'Unlock with PIN', title: 'Remote unlock ready', sub: 'Send your PIN when Windows locks' };
+  const locked = state.system?.locked;
+  const statusTitle = locked === true
+    ? 'Windows is locked'
+    : locked === null
+      ? 'PC lock status unknown'
+      : 'Windows desktop ready';
+
+  const descriptors = {
+    unlock: { id: 'unlock', label: 'Unlock with PIN', title: statusTitle, sub: 'Send your PIN directly to the lock screen' },
+    lock: { id: 'lock', label: 'Lock PC', title: statusTitle, sub: 'Secure your desktop in one tap' },
+    sleep: { id: 'sleep', label: 'Sleep PC', title: statusTitle, sub: 'Put your PC to sleep over local Wi-Fi' },
+    restart: { id: 'restart', label: 'Restart PC', title: statusTitle, sub: 'Reboot Windows remotely' },
+    shutdown: { id: 'shutdown', label: 'Shut down PC', title: statusTitle, sub: 'Power off Windows remotely' },
+  };
+  const isAllowed = (id) => (id === 'unlock' ? Boolean(perms.unlock) : allowed.has(id));
+  const fallbackOrder = ['lock', 'sleep', 'unlock', 'restart', 'shutdown'];
+
+  let primaryId = null;
+  if (locked === true && perms.unlock) primaryId = 'unlock';
+  else if (prefs.quickPowerAction && isAllowed(prefs.quickPowerAction)) primaryId = prefs.quickPowerAction;
+  else primaryId = fallbackOrder.find(isAllowed) || null;
+
+  const primaryAction = primaryId ? descriptors[primaryId] : null;
 
   const secondaryButtons = [
-    perms.unlock && primaryAction.id !== 'unlock' ? { id: 'unlock', label: 'Unlock PIN', danger: false } : null,
-    allowed.has('lock') && primaryAction.id !== 'lock' ? { id: 'lock', label: 'Lock PC', danger: false } : null,
-    allowed.has('sleep') && primaryAction.id !== 'sleep' ? { id: 'sleep', label: 'Sleep', danger: false } : null,
-    allowed.has('restart') ? { id: 'restart', label: 'Restart', danger: false } : null,
-    allowed.has('shutdown') ? { id: 'shutdown', label: 'Shut down', danger: true } : null,
+    perms.unlock && primaryAction?.id !== 'unlock' ? { id: 'unlock', label: 'Unlock PIN', danger: false } : null,
+    allowed.has('lock') && primaryAction?.id !== 'lock' ? { id: 'lock', label: 'Lock PC', danger: false } : null,
+    allowed.has('sleep') && primaryAction?.id !== 'sleep' ? { id: 'sleep', label: 'Sleep', danger: false } : null,
+    allowed.has('restart') && primaryAction?.id !== 'restart' ? { id: 'restart', label: 'Restart', danger: false } : null,
+    allowed.has('shutdown') && primaryAction?.id !== 'shutdown' ? { id: 'shutdown', label: 'Shut down', danger: true } : null,
   ].filter(Boolean);
 
   panel.innerHTML = `
-    <div class="power-hero-card">
-      <div class="power-hero-meta">
-        <h2 class="power-hero-title">${esc(primaryAction.title)}</h2>
-        <p class="power-hero-sub">${esc(primaryAction.sub)}</p>
+    ${primaryAction ? `
+      <div class="power-hero-card">
+        <div class="power-hero-meta">
+          <h2 class="power-hero-title">${esc(primaryAction.title)}</h2>
+          <p class="power-hero-sub">${esc(primaryAction.sub)}</p>
+        </div>
+        <button type="button" class="btn-pill-sm" data-home-power="${primaryAction.id}">${esc(primaryAction.label)}</button>
       </div>
-      <button type="button" class="btn-pill-sm" data-home-power="${primaryAction.id}">${esc(primaryAction.label)}</button>
-    </div>
+    ` : ''}
     ${secondaryButtons.length ? `
       <div class="power-grid">
         ${secondaryButtons.map((b) => `

@@ -154,6 +154,20 @@
         },
         "additionalProperties": false
       }
+    },
+    "httpsProxies": {
+      "type": "object",
+      "description": "Optional LAN HTTPS reverse proxies exposed at https://<label>.<dashed-ip>.nip.io:<httpsPort>. Protected by DeskDeck login by default.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["target"],
+        "properties": {
+          "target": { "type": "string", "description": "Upstream HTTP/HTTPS URL (e.g. 'http://127.0.0.1:8096')." },
+          "public": { "type": "boolean", "default": false, "description": "Set true to skip DeskDeck login for this proxied host." },
+          "pwa": { "type": "object" }
+        },
+        "additionalProperties": false
+      }
     }
   },
   "additionalProperties": false

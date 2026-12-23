@@ -44,13 +44,15 @@
 .onb-dot.is-current { width: 28px; background: var(--primary); }
 
 .onb-skip-btn {
+  min-height: 48px;
+  min-width: 48px;
   border: none;
   background: transparent;
   color: var(--ink-muted);
   font-family: var(--font-sans);
   font-size: 0.88rem;
   font-weight: 600;
-  padding: 8px 12px;
+  padding: 10px 14px;
   border-radius: 999px;
   cursor: pointer;
 }
@@ -99,17 +101,15 @@
 .onb-status-ok {
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding: 0 10px;
+  min-height: 24px;
+  padding: 3px 10px;
   border-radius: 999px;
   font-size: 0.74rem;
   font-weight: 630;
-  background: var(--surface);
-  color: var(--ink-muted);
+  background: var(--live-container);
+  color: var(--on-live-container);
   white-space: nowrap;
 }
-
-.onb-status-ok { background: var(--live-container); color: var(--on-live-container); }
 
 /* Cards, Chips & Toggles */
 .onb-card {
@@ -138,7 +138,7 @@
 
 .onb-pill-btn {
   flex-shrink: 0;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 14px;
   border: none;
   border-radius: 999px;
@@ -184,11 +184,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   padding-top: 4px;
 }
 
-.onb-next-btn { min-width: 168px; padding: 0 24px; }
+.onb-next-btn { min-width: min(168px, 100%); padding: 0 24px; }
 
 /* Desktop LAN QR Card */
 .onb-qr-card {

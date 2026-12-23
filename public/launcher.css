@@ -43,6 +43,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 10px 14px;
   margin-bottom: 14px;
@@ -62,9 +63,78 @@
 }
 
 .reorder-actions button {
-  min-height: 38px;
-  padding: 0 14px;
+  min-height: 48px;
+  padding: 0 16px;
   font-size: 0.86rem;
+}
+
+.reorder-move-row {
+  display: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+  width: 100%;
+}
+
+.app-grid.is-reordering .reorder-move-row {
+  display: flex;
+}
+
+.reorder-move-btn {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reorder-move-btn:disabled { opacity: 0.35; cursor: default; }
+
+.tile-main-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-radius: 14px;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.tile-more-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: none;
+  border-radius: 10px;
+  background: var(--surface-high);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.tile-more-btn:focus-visible {
+  width: auto;
+  height: auto;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 6px 10px;
+  overflow: visible;
+  clip-path: none;
+  z-index: 4;
 }
 
 .app-grid.is-reordering .tile-actions {
@@ -129,8 +199,10 @@
 /* Minimal Phone Launcher Mode (< 640px) */
 @media (max-width: 639px) {
   .app-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px 10px;
+    --tile-gap: 10px;
+    /* Three columns; fewer when large text would split app names mid-word. */
+    grid-template-columns: repeat(auto-fill, minmax(max(5.4rem, (100% - 2 * var(--tile-gap)) / 3), 1fr));
+    gap: 16px var(--tile-gap);
   }
 
   .app-tile {
@@ -206,8 +278,35 @@
     transform: translateX(-50%) scaleX(1);
   }
 
+  .tile-main-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 13px;
+    width: 100%;
+    min-height: 48px;
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+  }
+
   .status-pill,
-  .tile-sub,
+  .tile-sub {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
   .tile-actions {
     display: none;
   }
@@ -230,15 +329,16 @@
   }
 
   .app-grid.is-reordering {
-    gap: 24px 18px;
-    padding: 4px 10px;
+    --tile-gap: 10px;
+    gap: 24px var(--tile-gap);
+    padding: 4px 0;
     justify-items: center;
     align-items: start;
   }
 
   .app-grid.is-reordering .app-tile {
     width: 100%;
-    max-width: 86px;
+    max-width: max(86px, 5.4rem);
     background: var(--surface-low);
     padding: 6px 4px;
     gap: 7px;

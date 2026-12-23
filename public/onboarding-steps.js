@@ -3,7 +3,8 @@ import { renderQrSvg } from '/qr-svg.js';
 
 export function getLanConnectUrl(wifiInfo) {
   if (!wifiInfo?.address) return '';
-  if (wifiInfo.isHttps && wifiInfo.httpsUrl) return wifiInfo.httpsUrl;
+  const httpPort = wifiInfo.httpPort || (wifiInfo.isHttps ? 8420 : (wifiInfo.port || 8420));
+  if (wifiInfo.httpsUrl) return `http://${wifiInfo.address}:${httpPort}/setup`;
   const proto = wifiInfo.isHttps ? 'https' : 'http';
   return `${proto}://${wifiInfo.address}:${wifiInfo.port || 8420}`;
 }
@@ -149,7 +150,7 @@ export function renderConnectStep({ state, connection, device, enrolled }) {
   return `
     ${head('Set up this phone', 'All optional. You can come back to this from Settings.')}
     <div class="onb-card onb-checklist">
-      ${pc}
+      <div role="status" aria-live="polite">${pc}</div>
       ${certificateRow(state.wifiInfo || {})}
       ${passkeyRow(state, enrolled)}
       ${installRow(device)}

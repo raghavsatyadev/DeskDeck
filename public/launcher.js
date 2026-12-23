@@ -4,27 +4,37 @@ export function createLauncherController({
   $, state, api, haptic, showToast, renderGrid, triggerAppAction, buildIconBoxHtml,
 }) {
   let activeSheetAppId = null;
+  let lastFocusedTile = null;
   let originalOrder = [];
   let longPressTimer = null;
   let longPressFired = false;
   let pointerStart = null;
   let drag = null;
+  let scrollRaf = null;
 
   function isCompactViewport() {
-    return window.matchMedia('(max-width: 639px)').matches;
+    return window.matchMedia('(max-width: 639px), (pointer: coarse) and (max-height: 500px)').matches;
   }
 
   function closeAppSheet() {
     activeSheetAppId = null;
+    const restoreEl = lastFocusedTile;
+    lastFocusedTile = null;
     closeAnimatedSheet($('app-action-sheet'), () => {
       const deck = $('deck-view');
       if (deck) deck.inert = false;
+      if (restoreEl && typeof restoreEl.focus === 'function' && document.contains(restoreEl)) {
+        restoreEl.focus();
+      }
     });
   }
 
   function openAppSheet(appId) {
+    const sheet = $('app-action-sheet');
+    if (activeSheetAppId === appId && sheet && !sheet.hidden && !sheet.classList.contains('is-closing')) return;
     const app = state.apps.find((a) => a.id === appId);
     if (!app) return;
+    if (!lastFocusedTile) lastFocusedTile = document.activeElement;
     activeSheetAppId = appId;
     haptic(18);
     const iconEl = $('app-sheet-icon');
@@ -36,7 +46,7 @@ export function createLauncherController({
     $('app-sheet-force-btn').hidden = !app.running;
     const deck = $('deck-view');
     if (deck) deck.inert = true;
-    openAnimatedSheet($('app-action-sheet'), () => $('app-sheet-close-btn')?.focus());
+    openAnimatedSheet(sheet, () => $('app-sheet-close-btn')?.focus());
   }
 
   function enterReorderMode() {
@@ -89,7 +99,44 @@ export function createLauncherController({
     }
   }
 
+  function moveAppByStep(appId, delta) {
+    const fromIdx = state.apps.findIndex((a) => a.id === appId);
+    const toIdx = fromIdx + delta;
+    if (fromIdx < 0 || toIdx < 0 || toIdx >= state.apps.length) return;
+    const copy = [...state.apps];
+    const [moved] = copy.splice(fromIdx, 1);
+    copy.splice(toIdx, 0, moved);
+    state.apps = copy;
+    state.lastGridSig = '';
+    renderGrid();
+    const dir = delta < 0 ? 'up' : 'down';
+    const nextFocus = $('app-grid')?.querySelector(`.reorder-move-btn[data-id="${CSS.escape(appId)}"][data-move="${dir}"]`)
+      || $('app-grid')?.querySelector(`.reorder-move-btn[data-id="${CSS.escape(appId)}"]`);
+    nextFocus?.focus();
+    haptic(8);
+  }
+
+  function stopAutoScroll() {
+    if (scrollRaf) { cancelAnimationFrame(scrollRaf); scrollRaf = null; }
+  }
+
+  function tickAutoScroll() {
+    if (!drag) { scrollRaf = null; return; }
+    const edge = 72;
+    const vh = window.innerHeight;
+    let dy = 0;
+    if (drag.lastClientY < edge) dy = -Math.ceil((edge - drag.lastClientY) / 6);
+    else if (drag.lastClientY > vh - edge) dy = Math.ceil((drag.lastClientY - (vh - edge)) / 6);
+    if (dy !== 0) {
+      window.scrollBy(0, dy);
+      scrollRaf = requestAnimationFrame(tickAutoScroll);
+    } else {
+      scrollRaf = null;
+    }
+  }
+
   function startDrag(tile, e) {
+    if (drag) return;
     const rect = tile.getBoundingClientRect();
     const ghost = tile.cloneNode(true);
     ghost.classList.add('drag-ghost');
@@ -109,13 +156,18 @@ export function createLauncherController({
       ghost,
       offsetX: e.clientX - rect.left,
       offsetY: e.clientY - rect.top,
+      lastClientY: e.clientY,
     };
   }
 
   function updateDrag(e) {
     if (!drag || e.pointerId !== drag.pointerId) return;
+    drag.lastClientY = e.clientY;
     drag.ghost.style.left = `${e.clientX - drag.offsetX}px`;
     drag.ghost.style.top = `${e.clientY - drag.offsetY}px`;
+    if (!scrollRaf && (e.clientY < 72 || e.clientY > window.innerHeight - 72)) {
+      scrollRaf = requestAnimationFrame(tickAutoScroll);
+    }
 
     const hit = document.elementFromPoint(e.clientX, e.clientY);
     const targetTile = hit?.closest?.('.app-tile');
@@ -127,7 +179,6 @@ export function createLauncherController({
     const toIdx = state.apps.findIndex((a) => a.id === targetId);
     if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
 
-    // Update state array and live DOM node order without re-rendering innerHTML
     const copy = [...state.apps];
     const [moved] = copy.splice(fromIdx, 1);
     copy.splice(toIdx, 0, moved);
@@ -145,6 +196,7 @@ export function createLauncherController({
   }
 
   function cleanupDrag() {
+    stopAutoScroll();
     if (!drag) return;
     drag.ghost.remove();
     const grid = $('app-grid');
@@ -183,15 +235,17 @@ export function createLauncherController({
       if (!tile) return;
 
       if (state.reordering) {
+        if (e.target.closest('.reorder-move-btn')) return;
+        if (drag) return;
         if (e.button && e.button !== 0) return;
         e.preventDefault();
         startDrag(tile, e);
         return;
       }
 
-      if (e.target.closest('button')) return;
+      if (e.target.closest('button[data-action], button[data-tile-menu]')) return;
       longPressFired = false;
-      pointerStart = { x: e.clientX, y: e.clientY };
+      pointerStart = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
       const appId = tile.dataset.appId;
       clearLongPress();
       longPressTimer = setTimeout(() => {
@@ -200,22 +254,23 @@ export function createLauncherController({
       }, 420);
     });
 
-    grid.addEventListener('pointermove', (e) => {
+    document.addEventListener('pointermove', (e) => {
       if (drag) {
+        if (e.pointerId !== drag.pointerId) return;
         e.preventDefault();
         updateDrag(e);
         return;
       }
-      if (!longPressTimer || !pointerStart) return;
+      if (!longPressTimer || !pointerStart || e.pointerId !== pointerStart.pointerId) return;
       if (Math.hypot(e.clientX - pointerStart.x, e.clientY - pointerStart.y) > 10) {
         clearLongPress();
       }
-    });
+    }, { passive: false });
 
     for (const ev of ['pointerup', 'pointercancel']) {
-      grid.addEventListener(ev, () => {
-        clearLongPress();
-        cleanupDrag();
+      window.addEventListener(ev, (e) => {
+        if (!pointerStart || e.pointerId === pointerStart.pointerId) clearLongPress();
+        if (drag && e.pointerId === drag.pointerId) cleanupDrag();
       });
     }
     grid.addEventListener('pointerleave', clearLongPress);
@@ -229,7 +284,18 @@ export function createLauncherController({
     });
 
     grid.addEventListener('click', (e) => {
+      const moveBtn = e.target.closest('button[data-move]');
+      if (moveBtn && state.reordering) {
+        moveAppByStep(moveBtn.dataset.id, moveBtn.dataset.move === 'up' ? -1 : 1);
+        return;
+      }
       if (state.reordering) return;
+
+      const menuBtn = e.target.closest('button[data-tile-menu]');
+      if (menuBtn) {
+        openAppSheet(menuBtn.dataset.tileMenu);
+        return;
+      }
 
       const btn = e.target.closest('button[data-action]');
       if (btn) {
@@ -239,6 +305,12 @@ export function createLauncherController({
 
       if (longPressFired) {
         longPressFired = false;
+        return;
+      }
+
+      const mainBtn = e.target.closest('button[data-tile-open]');
+      if (mainBtn && (isCompactViewport() || e.detail === 0)) {
+        triggerAppAction(mainBtn.dataset.tileOpen, 'open');
         return;
       }
 

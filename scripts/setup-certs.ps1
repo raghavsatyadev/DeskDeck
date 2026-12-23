@@ -1,12 +1,36 @@
 param(
     [string]$WifiIp = "",
-    [switch]$ForceNewCA
+    [switch]$ForceNewCA,
+    [string]$DataDir = ""
 )
 
 $ErrorActionPreference = "Stop"
 $projectDir = Split-Path -Parent $PSScriptRoot
-$certsDir = Join-Path $projectDir "certs"
-if (!(Test-Path $certsDir)) { New-Item -ItemType Directory -Path $certsDir | Out-Null }
+$installedDataDir = if ($env:ProgramData) { Join-Path $env:ProgramData "DeskDeck" } else { "" }
+$legacyServer = if ($env:ProgramFiles) { Join-Path $env:ProgramFiles "DeskDeck\server.js" } else { "" }
+$hasInstall = $false
+if (-not $DataDir -and -not $env:DESKDECK_DATA_DIR -and $installedDataDir -and (Test-Path -LiteralPath $installedDataDir)) {
+    try {
+        $null = Get-ChildItem -LiteralPath $installedDataDir -Force -ErrorAction Stop
+    } catch [System.UnauthorizedAccessException] {
+        throw "Installed DeskDeck data folder '$installedDataDir' is not readable from a non-elevated shell. Re-run in an Administrator PowerShell, or pass -DataDir / DESKDECK_DATA_DIR to target another folder."
+    } catch {
+        if ($_.Exception.Message -match 'Access.*denied|UnauthorizedAccess') {
+            throw "Installed DeskDeck data folder '$installedDataDir' is not readable from a non-elevated shell. Re-run in an Administrator PowerShell, or pass -DataDir / DESKDECK_DATA_DIR to target another folder."
+        }
+        throw
+    }
+    $hasInstall = (
+        (Test-Path (Join-Path $installedDataDir "run-service.cmd")) -or
+        (Test-Path (Join-Path $installedDataDir "config.json")) -or
+        (Test-Path (Join-Path $installedDataDir "auth.json")) -or
+        ($legacyServer -and (Test-Path $legacyServer))
+    )
+}
+$baseDataDir = if ($DataDir) { $DataDir } elseif ($env:DESKDECK_DATA_DIR) { $env:DESKDECK_DATA_DIR } elseif ($hasInstall) { $installedDataDir } else { $projectDir }
+Write-Host "Data folder: $baseDataDir"
+$certsDir = Join-Path $baseDataDir "certs"
+if (!(Test-Path $certsDir)) { New-Item -ItemType Directory -Path $certsDir -Force | Out-Null }
 
 if (-not $WifiIp) {
     $detected = Get-NetIPAddress -AddressFamily IPv4 |
@@ -39,12 +63,12 @@ if ($ForceNewCA -or !(Test-Path $caKey) -or !(Test-Path $caCrt)) {
         -subj "/CN=DeskDeck" `
         -addext "basicConstraints=critical,CA:TRUE" `
         -addext "keyUsage=critical,keyCertSign,cRLSign" `
-        -addext "nameConstraints=critical,permitted;DNS:nip.io,permitted;DNS:local,permitted;DNS:localhost,permitted;IP:192.168.0.0/255.255.0.0,permitted;IP:10.0.0.0/255.255.0.0,permitted;IP:172.16.0.0/255.240.0.0,permitted;IP:127.0.0.0/255.0.0.0"
+        -addext "nameConstraints=critical,permitted;DNS:nip.io,permitted;DNS:local,permitted;DNS:localhost,permitted;IP:192.168.0.0/255.255.0.0,permitted;IP:10.0.0.0/255.0.0.0,permitted;IP:172.16.0.0/255.240.0.0,permitted;IP:127.0.0.0/255.0.0.0"
     if ($LASTEXITCODE -ne 0) { throw "Failed to generate Root CA" }
 }
 
 $extraDns = @()
-$configFile = Join-Path $projectDir "config.json"
+$configFile = Join-Path $baseDataDir "config.json"
 if (Test-Path $configFile) {
     try {
         $cfg = Get-Content $configFile -Raw | ConvertFrom-Json
@@ -83,14 +107,30 @@ IP.2 = 127.0.0.1
 "@
 [System.IO.File]::WriteAllText($extFile, $extContent, (New-Object System.Text.UTF8Encoding($false)))
 
-& $openssl req -new -nodes -newkey rsa:2048 `
-    -keyout $srvKey -out $srvCsr `
-    -subj "/CN=$domain"
-if ($LASTEXITCODE -ne 0) { throw "Failed to generate server CSR" }
+$tmpSrvKey = Join-Path $certsDir "server.key.tmp"
+$tmpSrvCsr = Join-Path $certsDir "server.csr.tmp"
+$tmpSrvCrt = Join-Path $certsDir "server.crt.tmp"
 
-& $openssl x509 -req -in $srvCsr -CA $caCrt -CAkey $caKey -CAcreateserial `
-    -out $srvCrt -days 397 -sha256 -extfile $extFile
-if ($LASTEXITCODE -ne 0) { throw "Failed to sign server cert" }
+try {
+    & $openssl req -new -nodes -newkey rsa:2048 `
+        -keyout $tmpSrvKey -out $tmpSrvCsr `
+        -subj "/CN=$domain"
+    if ($LASTEXITCODE -ne 0) { throw "Failed to generate server CSR" }
+
+    & $openssl x509 -req -in $tmpSrvCsr -CA $caCrt -CAkey $caKey -CAcreateserial `
+        -out $tmpSrvCrt -days 397 -sha256 -extfile $extFile
+    if ($LASTEXITCODE -ne 0) { throw "Failed to sign server cert" }
+
+    Move-Item -LiteralPath $tmpSrvKey -Destination $srvKey -Force
+    Move-Item -LiteralPath $tmpSrvCrt -Destination $srvCrt -Force
+    Move-Item -LiteralPath $tmpSrvCsr -Destination $srvCsr -Force
+} finally {
+    foreach ($tmpFile in @($tmpSrvKey, $tmpSrvCsr, $tmpSrvCrt)) {
+        if (Test-Path -LiteralPath $tmpFile) {
+            Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
 
 Write-Host "Generated HTTPS certs for https://$domain`:8443 (and https://$hostLocal`:8443)"
 Write-Host "CA cert for Android: $caCrt"

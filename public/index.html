@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="dark light" />
     <script>try{if(localStorage.getItem('deskdeck_theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
     <meta id="meta-theme-color" name="theme-color" content="#14131A" />
@@ -13,16 +13,9 @@
     <link rel="icon" type="image/png" sizes="256x256" href="/icon-256.png" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@500&family=Google+Sans+Flex:opsz,wdth,wght,ROND,GRAD@14..96,90..115,400..750,0..100,-25..0&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.media='all'"
-    />
     <link rel="stylesheet" href="/tokens.css" />
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/deck.css" />
     <link rel="stylesheet" href="/sheets.css" />
     <link rel="stylesheet" href="/launcher.css" />
     <link rel="stylesheet" href="/motion.css" />
@@ -32,6 +25,20 @@
   <body>
     <a class="skip-link" href="#app">Skip to main content</a>
     <main id="app" class="app-shell">
+      <!-- Unreachable / First-load failure View -->
+      <section id="unreachable-view" class="login-view" role="alert" aria-live="polite" hidden>
+        <div class="login-stack">
+          <div class="login-hero">
+            <img src="/icon-192.png" alt="" class="login-emblem" width="56" height="56" />
+            <h1 class="login-title">Can&rsquo;t reach your PC</h1>
+            <p id="unreachable-detail" class="sheet-copy">Check that your PC is awake and this phone is on the same Wi-Fi. Retrying automatically&hellip;</p>
+          </div>
+          <div class="login-card">
+            <button id="unreachable-retry-btn" type="button" class="btn-primary btn-full">Retry now</button>
+          </div>
+        </div>
+      </section>
+
       <!-- Login View -->
       <section id="login-view" class="login-view" hidden>
         <div class="login-stack">
@@ -49,6 +56,7 @@
           </div>
 
           <form id="login-form" class="login-card" method="POST" action="/login" autocomplete="on">
+            <input type="hidden" id="login-next" name="next" value="" />
             <div class="field">
               <label class="field-label" for="username">ID</label>
               <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="Your ID" />
@@ -103,6 +111,14 @@
             <span class="hero-sub-status" id="hero-sub-status"><span class="onb-live-dot"></span><span id="hero-context-label">All Apps</span></span>
           </div>
           <div id="activity-bar" class="activity-bar" aria-hidden="true"></div>
+        </section>
+
+        <section id="offline-banner" class="offline-banner" role="status" aria-live="polite" hidden>
+          <div class="lock-banner-text">
+            <span class="lock-banner-title">PC not reachable</span>
+            <span class="lock-banner-sub">Showing last known status. Retrying automatically&hellip;</span>
+          </div>
+          <button id="offline-retry-btn" type="button" class="btn-pill-sm">Retry</button>
         </section>
 
         <section id="lock-banner" class="lock-banner" hidden>
@@ -218,6 +234,7 @@
           </div>
 
           <p class="sheet-section-label">Diagnostics &amp; Connection</p>
+          <div id="cert-expiry-banner" class="form-error" role="status" hidden></div>
           <div class="drawer-conn-card">
             <div class="drawer-conn-meta">
               <span class="mono-pill" id="wifi-host-pill">Wi-Fi LAN</span>
@@ -303,7 +320,10 @@
             <div class="https-step-box">
               <span class="https-step-title">3. Open the secure address and install the app</span>
               <p class="https-step-copy">In Chrome, tap <strong>⋮ → Install and create shortcut</strong> (or <strong>Add to Home screen</strong>) → <strong>Install</strong>.</p>
-              <span id="https-domain-pill" class="mono-pill https-domain-pill">deskdeck.nip.io:8443</span>
+              <div class="https-step-head">
+                <span id="https-domain-pill" class="mono-pill https-domain-pill">deskdeck.nip.io:8443</span>
+                <button id="copy-https-url-btn" type="button" class="https-copy-pill">Copy address</button>
+              </div>
               <a id="https-open-domain-btn" href="#" class="btn-primary btn-full https-cta-link">Open secure address</a>
             </div>
           </div>
@@ -352,7 +372,7 @@
             </button>
           </div>
           <p id="diag-optin-status" class="sheet-copy">Off. Nothing is captured locally until you enable this.</p>
-          <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:14px;">
+          <label class="diag-check-row">
             <input id="diag-optin-toggle" type="checkbox" />
             <span>Enable local crash &amp; diagnostic logs (stored only on PC)</span>
           </label>
@@ -367,8 +387,8 @@
             </select>
             <input id="diag-title" class="field-input" type="text" aria-label="Short title" placeholder="Short title" />
             <textarea id="diag-desc" class="field-input" rows="3" aria-label="Description" placeholder="What happened? Steps to reproduce..."></textarea>
-            <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input id="diag-inc-env" type="checkbox" checked /><span>Include app &amp; OS info</span></label>
-            <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input id="diag-inc-logs" type="checkbox" /><span>Include recent redacted local logs</span></label>
+            <label class="diag-check-row"><input id="diag-inc-env" type="checkbox" checked /><span>Include app &amp; OS info</span></label>
+            <label class="diag-check-row"><input id="diag-inc-logs" type="checkbox" /><span>Include recent redacted local logs</span></label>
             <details style="font-size:12px;">
               <summary style="cursor:pointer;">Preview exact GitHub issue</summary>
               <pre id="diag-preview" style="max-height:140px;overflow:auto;white-space:pre-wrap;font-size:11px;padding:8px;border-radius:8px;"></pre>

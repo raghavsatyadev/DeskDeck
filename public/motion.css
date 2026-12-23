@@ -38,11 +38,12 @@ a img,
   -webkit-user-drag: none;
 }
 
-/* Keep text inputs and diagnostic copy selectable */
+/* Keep text inputs, addresses, and diagnostic copy selectable */
 input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
 textarea,
 pre,
 code,
+.mono-pill,
 .form-error,
 [contenteditable="true"] {
   user-select: text;
@@ -60,7 +61,7 @@ code,
   position: absolute;
   top: 0;
   left: 0;
-  height: 44px;
+  height: 48px;
   border-radius: var(--radius-pill);
   background: var(--primary-container);
   z-index: 0;

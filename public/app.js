@@ -1,22 +1,13 @@
+import { api, createThemeController } from '/app-core.js';
 import { initBackClose } from '/back-close.js';
-import {
-  buildIconBoxHtml as renderIconBox,
-  renderAppTiles,
-  renderCategoryFilters,
-  renderHeroSummary,
-} from '/deck-render.js';
+import { buildIconBoxHtml as renderIconBox, renderAppTiles, renderCategoryFilters, renderHeroSummary } from '/deck-render.js';
 import { initDiagnosticsUi } from '/diagnostics.js';
-import {
-  getInitialHomeMode,
-  renderModeBar,
-  renderPowerHomePanel,
-} from '/home-modes.js';
+import { getInitialHomeMode, renderModeBar, renderPowerHomePanel } from '/home-modes.js';
 import { createLauncherController } from '/launcher.js';
 import { installTouchSelectionGuard, showAnimatedToast, syncFilterPill, triggerOnceClass } from '/motion.js';
 import { createOnboardingController } from '/onboarding.js';
 import { createPowerController } from '/power.js';
 import { createDeviceHelpers, loadPrefs, savePrefs } from '/prefs.js';
-import { runThemeReveal } from '/theme-reveal.js';
 import { isWebAuthnSupported, loginWithPasskey } from '/webauthn.js';
 
 const prefs = loadPrefs();
@@ -36,11 +27,18 @@ const state = {
   filterSlideDir: 0,
   pollIntervalMs: 4000,
   pollTimer: null,
+  pollFailCount: 0,
+  refreshInFlight: false,
+  bootstrapTimer: null,
+  bootstrapFailCount: 0,
+  hasLoadedApps: false,
+  pcReachable: true,
+  pendingNextUrl: null,
   toastTimers: { show: null, hide: null },
   hasRenderedOnce: false,
   lastFilterSig: '',
   lastGridSig: '',
-  system: { locked: false, isSystemService: false },
+  system: { locked: null, isSystemService: false },
   wifiInfo: null,
   webauthn: { available: false, hasPasskeys: false, credentialIds: [] },
   hadQueryError: false,
@@ -59,66 +57,7 @@ function haptic(ms = 12) {
   if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms);
 }
 
-async function api(path, options = {}) {
-  const res = await fetch(path, {
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.error || `Request failed (${res.status})`);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
-}
-
-// Strictly Dark / Light: no system fallback. Unset storage means dark.
-function getEffectiveTheme() {
-  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
-}
-
-function themeLabel(theme) {
-  return theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
-}
-
-function syncThemeChrome() {
-  const theme = getEffectiveTheme();
-  const btn = $('theme-btn');
-  btn.setAttribute('aria-label', themeLabel(theme));
-  btn.title = themeLabel(theme);
-  const drawerToggle = $('drawer-theme-toggle');
-  if (drawerToggle) drawerToggle.checked = theme === 'dark';
-  const drawerSub = $('drawer-theme-sub');
-  if (drawerSub) drawerSub.textContent = theme === 'dark' ? 'Dark' : 'Light';
-  const meta = $('meta-theme-color');
-  if (meta) meta.setAttribute('content', theme === 'dark' ? '#14131A' : '#FAF8F5');
-}
-
-function applySavedTheme() {
-  let saved = null;
-  try { saved = localStorage.getItem('deskdeck_theme'); } catch {}
-  document.documentElement.dataset.theme = saved === 'light' ? 'light' : 'dark';
-  syncThemeChrome();
-}
-
-function toggleTheme(originEl) {
-  const next = getEffectiveTheme() === 'dark' ? 'light' : 'dark';
-  haptic(10);
-  runThemeReveal(
-    originEl instanceof Element ? originEl : $('theme-btn'),
-    (deferMeta) => {
-      document.documentElement.dataset.theme = next;
-      try { localStorage.setItem('deskdeck_theme', next); } catch {}
-      const btn = $('theme-btn');
-      btn.setAttribute('aria-label', themeLabel(next));
-      btn.title = themeLabel(next);
-      if (!deferMeta) syncThemeChrome();
-    },
-    syncThemeChrome
-  );
-}
+const { applySavedTheme, toggleTheme } = createThemeController($, haptic);
 
 function buildIconBoxHtml(app, innerOnly = false) {
   return renderIconBox(state, app, innerOnly);
@@ -157,6 +96,8 @@ function renderGrid(scrollActiveFilter = false) {
   const items = getFilteredApps();
   const sig = JSON.stringify({
     r: state.reordering,
+    l: state.hasLoadedApps,
+    p: state.pcReachable,
     m: state.homeMode,
     f: state.activeFilter,
     b: [...state.busyIds].sort(),
@@ -241,16 +182,30 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permi
     : { unlock: false, powerActions: [] };
   if (wifiInfo) state.wifiInfo = wifiInfo;
   if (webauthnInfo) state.webauthn = webauthnInfo;
+  $('unreachable-view').hidden = true;
   $('login-view').hidden = isAuth;
   if (!isAuth) {
+    if (state.reordering) launcher.exitReorderMode(false);
+    power.closeAllSheets();
+    launcher.closeAppSheet();
+    if (onboarding.isActive()) onboarding.close();
     $('onboarding-view').hidden = true;
     $('deck-view').hidden = true;
+    $('offline-banner').hidden = true;
   } else {
+    if (state.pendingNextUrl) {
+      const dest = state.pendingNextUrl;
+      state.pendingNextUrl = null;
+      window.location.replace(dest);
+      return;
+    }
     $('deck-view').hidden = onboarding.isActive();
   }
 
   if (!isAuth) {
     state.apps = [];
+    state.hasLoadedApps = false;
+    state.pcReachable = true;
     state.activeFilter = 'all';
     state.lastFilterSig = '';
     state.lastGridSig = '';
@@ -273,10 +228,14 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permi
   stopPolling();
   if (isAuth) {
     state.hasRenderedOnce = false;
+    state.hasLoadedApps = false;
+    state.pcReachable = true;
     state.lastGridSig = '';
     state.homeMode = getInitialHomeMode(prefs, state.permissions);
     device.setWakeLockEnabled(prefs.keepAwake);
+    renderGrid();
     refreshApps().then(() => {
+      if (!state.authenticated) return;
       if (state.forceOnboarding || !prefs.onboardingCompleted) {
         state.forceOnboarding = false;
         onboarding.open(true);
@@ -284,7 +243,7 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permi
         $('deck-view').hidden = false;
         triggerOnceClass($('deck-view'), 'deck-enter', 420);
       }
-      startPolling();
+      schedulePoll();
     });
   } else if (
     canBioLogin &&
@@ -300,15 +259,21 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permi
 }
 
 async function refreshApps() {
-  if (state.reordering) return;
+  if (state.reordering || state.refreshInFlight) return;
+  state.refreshInFlight = true;
   try {
-    const data = await api('/api/apps');
+    const data = await api('/api/apps', { timeoutMs: 8000 });
+    if (state.reordering || !state.authenticated) return;
     state.apps = data.apps || [];
+    state.hasLoadedApps = true;
+    state.pcReachable = true;
+    state.pollFailCount = 0;
     state.system = data.system || state.system;
     if (data.permissions) state.permissions = data.permissions;
     state.pollIntervalMs = data.pollIntervalMs || 4000;
+    $('offline-banner').hidden = true;
     const banner = $('lock-banner');
-    const shouldShowLock = Boolean(state.system.locked && state.permissions.unlock);
+    const shouldShowLock = Boolean(state.system.locked === true && state.permissions.unlock);
     const wasHidden = banner.hidden;
     banner.hidden = !shouldShowLock;
     if (shouldShowLock && wasHidden) triggerOnceClass(banner, 'banner-enter', 300);
@@ -316,21 +281,32 @@ async function refreshApps() {
     renderGrid();
   } catch (err) {
     if (err.status === 401) { setAuthenticated(false); return; }
-    showToast(err.message, true);
+    state.pcReachable = false;
+    state.pollFailCount = Math.min(state.pollFailCount + 1, 4);
+    $('offline-banner').hidden = false;
+    power.syncSheetState();
+    renderGrid();
+  } finally {
+    state.refreshInFlight = false;
   }
 }
 
-function startPolling() {
+function schedulePoll() {
   stopPolling();
-  state.pollTimer = setInterval(() => {
+  if (!state.authenticated) return;
+  const delay = state.pollFailCount > 0
+    ? Math.min(state.pollIntervalMs * (2 ** state.pollFailCount), 24000)
+    : state.pollIntervalMs;
+  state.pollTimer = setTimeout(async () => {
     if (document.visibilityState === 'visible' && state.authenticated && !state.reordering && state.busyIds.size === 0) {
-      refreshApps();
+      await refreshApps();
     }
-  }, state.pollIntervalMs);
+    schedulePoll();
+  }, delay);
 }
 
 function stopPolling() {
-  if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+  if (state.pollTimer) { clearTimeout(state.pollTimer); state.pollTimer = null; }
 }
 
 async function triggerAppAction(appId, action) {
@@ -347,9 +323,11 @@ async function triggerAppAction(appId, action) {
     const res = await api(`/api/apps/${encodeURIComponent(appId)}/${endpoint}`, {
       method: 'POST',
       body: JSON.stringify(body),
+      timeoutMs: 30000,
     });
     if (res.app) state.apps = state.apps.map((item) => (item.id === appId ? res.app : item));
     if (action === 'open') showToast(`Opened ${app.name}`);
+    else if (res.app?.running && action !== 'force-close') showToast(`${app.name} is still open. Use Force kill to end it.`, true);
     else if (res.app?.running) showToast(`${app.name} could not be closed`, true);
     else showToast(`Closed ${app.name}`);
   } catch (err) {
@@ -375,6 +353,8 @@ function bindEvents() {
   });
 
   $('login-form').addEventListener('submit', () => {
+    const nextInput = $('login-next');
+    if (nextInput) nextInput.value = state.pendingNextUrl || '';
     $('login-error').hidden = true;
     $('login-submit').disabled = true;
     haptic(15);
@@ -390,6 +370,7 @@ function bindEvents() {
     runBiometricLogin(false);
   });
 
+  initBackClose();
   power.bind();
   launcher.bind();
   onboarding.bind();
@@ -398,7 +379,6 @@ function bindEvents() {
     openSheet: (el) => power.openSheet(el.id, 'diagnostics-close-btn'),
     closeSheet: () => power.closeAllSheets(),
   });
-  initBackClose();
 
   $('theme-btn').addEventListener('click', toggleTheme);
 
@@ -440,13 +420,29 @@ function bindEvents() {
 
   window.addEventListener('pageshow', () => { $('login-submit').disabled = false; });
 
+  $('unreachable-retry-btn')?.addEventListener('click', () => { haptic(10); bootstrapStatus(true); });
+  $('offline-retry-btn')?.addEventListener('click', () => { haptic(10); refreshApps().then(schedulePoll); });
+
+  window.addEventListener('online', () => {
+    if (!$('unreachable-view').hidden) bootstrapStatus(true);
+    else if (state.authenticated && !state.reordering) refreshApps().then(schedulePoll);
+  });
+
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && state.authenticated && !state.reordering) refreshApps();
+    if (document.visibilityState !== 'visible') return;
+    if (!$('unreachable-view').hidden) bootstrapStatus(true);
+    else if (state.authenticated && !state.reordering) refreshApps().then(schedulePoll);
   });
 }
 
 function showQueryErrorIfAny() {
   const params = new URLSearchParams(window.location.search);
+  const next = params.get('next');
+  if (next && next.startsWith('/__deskdeck_proxy_auth?') && !next.startsWith('//') && !/[\\\r\n\0]/.test(next)) {
+    state.pendingNextUrl = next;
+    const nextInput = $('login-next');
+    if (nextInput) nextInput.value = next;
+  }
   if (params.get('onboarding') === '1') {
     state.forceOnboarding = true;
     window.history.replaceState({}, '', '/');
@@ -461,17 +457,37 @@ function showQueryErrorIfAny() {
   }
 }
 
+async function bootstrapStatus(manual = false) {
+  clearTimeout(state.bootstrapTimer);
+  const retryBtn = $('unreachable-retry-btn');
+  if (retryBtn) retryBtn.disabled = true;
+  try {
+    const status = await api('/api/auth/status', { timeoutMs: 8000 });
+    state.bootstrapFailCount = 0;
+    setAuthenticated(Boolean(status.authenticated), status.wifi, status.webauthn, status.username, status.permissions);
+  } catch (err) {
+    state.bootstrapFailCount = Math.min(state.bootstrapFailCount + 1, 4);
+    $('unreachable-view').hidden = false;
+    const detail = $('unreachable-detail');
+    if (detail) detail.textContent = manual
+      ? `Still can't reach your PC (${err.message}). Retrying automatically…`
+      : 'Check that your PC is awake and this phone is on the same Wi-Fi. Retrying automatically…';
+    const delay = Math.min(3000 * (2 ** (state.bootstrapFailCount - 1)), 20000);
+    state.bootstrapTimer = setTimeout(() => bootstrapStatus(false), delay);
+  } finally {
+    if (retryBtn) retryBtn.disabled = false;
+  }
+}
+
 async function init() {
   installTouchSelectionGuard();
   applySavedTheme();
   bindEvents();
   showQueryErrorIfAny();
-  try {
-    const status = await api('/api/auth/status');
-    setAuthenticated(Boolean(status.authenticated), status.wifi, status.webauthn, status.username, status.permissions);
-  } catch (err) {
-    showToast(err.message, true);
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
+  await bootstrapStatus(false);
 }
 
 init();

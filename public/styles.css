@@ -30,8 +30,8 @@ body {
 .mono-pill {
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  padding: 0 11px;
+  min-height: 28px;
+  padding: 4px 11px;
   border-radius: var(--radius-pill);
   background: var(--surface-low);
   color: var(--ink-muted);
@@ -39,9 +39,11 @@ body {
   font-size: 0.8125rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
-/* Login View */
+/* Login & Unreachable View */
 .login-view {
   min-height: calc(100dvh - 56px);
   display: grid;
@@ -64,7 +66,7 @@ body {
   gap: 10px;
 }
 
-.login-emblem { display: block; }
+.login-emblem { display: block; border-radius: 14px; }
 
 .login-title {
   margin: 0;
@@ -100,14 +102,14 @@ body {
 }
 
 .field input {
-  height: 50px;
+  min-height: 50px;
   border-radius: 16px;
   border: none;
   background: var(--surface-lowest);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 1rem;
-  padding: 0 16px;
+  padding: 12px 16px;
   outline: none;
   transition: background-color 140ms ease, box-shadow 140ms ease;
 }
@@ -125,7 +127,8 @@ body {
 }
 
 .btn-primary {
-  height: 52px;
+  min-height: 52px;
+  padding: 12px 20px;
   border: none;
   border-radius: var(--radius-pill);
   background: var(--primary);
@@ -172,8 +175,8 @@ body {
 }
 
 .icon-btn {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 16px;
   border: none;
   background: var(--surface-low);
@@ -187,9 +190,7 @@ body {
 
 .icon-btn:hover { background: var(--surface-high); }
 
-/* Sun / Moon theme toggle: both glyphs share one grid cell and morph (rotate + scale + fade).
-   Same convention as AppKit's ExpressiveThemeToggleButton: the icon shows the current theme
-   (moon while dark, sun while light); the label names the theme a tap switches to. */
+/* Sun / Moon theme toggle */
 #theme-btn > svg {
   grid-area: 1 / 1;
   transition:
@@ -254,192 +255,6 @@ body {
 .activity-seg.is-live { background: var(--live-dot); }
 .activity-seg.is-idle { background: var(--surface-high); }
 
-/* Filter Chips */
-.filter-bar {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 16px;
-  scrollbar-width: none;
-}
-
-.filter-bar::-webkit-scrollbar { display: none; }
-
-.chip {
-  flex-shrink: 0;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: var(--radius-pill);
-  border: none;
-  background: var(--surface-low);
-  color: var(--ink-muted);
-  font-family: var(--font-sans);
-  font-size: 0.88rem;
-  font-weight: 580;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background-color 140ms ease, color 140ms ease, border-radius 140ms ease, transform 110ms ease;
-}
-
-.chip:hover { background: var(--surface-high); }
-.chip.is-active { background: var(--primary-container); color: var(--on-primary-container); }
-.chip:active { transform: scale(0.96); border-radius: 12px; }
-
-/* App Grid */
-.app-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-@media (min-width: 640px) {
-  .app-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-}
-
-@media (min-width: 900px) {
-  .app-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-}
-
-.app-tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px;
-  border-radius: var(--radius-tile);
-  background: var(--surface-low);
-  color: var(--ink);
-  transition: background-color 200ms ease, border-radius 200ms ease, opacity 150ms ease;
-}
-
-.app-tile.is-running {
-  background: var(--live-container);
-  color: var(--on-live-container);
-  border-radius: var(--radius-tile-active);
-}
-
-.app-tile.is-busy { opacity: 0.68; pointer-events: none; }
-
-.app-tile.animate-in { animation: tileEnter 220ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
-
-@keyframes tileEnter {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.tile-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-/* Signature M3E Expressive Shape Icon Container */
-.shape-badge {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  color: var(--cat-utility-fg);
-}
-
-.shape-bg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  fill: var(--cat-utility-bg);
-}
-
-.shape-glyph { position: relative; z-index: 1; }
-
-.shape-badge[data-cat='browser'] { color: var(--cat-browser-fg); }
-.shape-badge[data-cat='browser'] .shape-bg { fill: var(--cat-browser-bg); }
-.shape-badge[data-cat='dev'] { color: var(--cat-dev-fg); }
-.shape-badge[data-cat='dev'] .shape-bg { fill: var(--cat-dev-bg); }
-.shape-badge[data-cat='chat'] { color: var(--cat-chat-fg); }
-.shape-badge[data-cat='chat'] .shape-bg { fill: var(--cat-chat-bg); }
-.shape-badge[data-cat='media'] { color: var(--cat-media-fg); }
-.shape-badge[data-cat='media'] .shape-bg { fill: var(--cat-media-bg); }
-.shape-badge[data-cat='work'] { color: var(--cat-work-fg); }
-.shape-badge[data-cat='work'] .shape-bg { fill: var(--cat-work-bg); }
-.shape-badge[data-cat='games'] { color: var(--cat-games-fg); }
-.shape-badge[data-cat='games'] .shape-bg { fill: var(--cat-games-bg); }
-
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: var(--radius-pill);
-  font-size: 0.8125rem;
-  font-weight: 620;
-  background: var(--surface);
-  color: var(--ink-muted);
-}
-
-.app-tile.is-running .status-pill { background: rgba(255, 255, 255, 0.45); color: var(--on-live-container); }
-
-:root[data-theme='dark'] .app-tile.is-running .status-pill { background: rgba(0, 0, 0, 0.24); }
-
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.42;
-}
-
-.app-tile.is-running .status-dot { background: var(--live-dot); opacity: 1; }
-
-.tile-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.tile-name {
-  margin: 0;
-  font-size: 1.06rem;
-  font-weight: 640;
-  letter-spacing: -0.015em;
-  word-break: break-word;
-  font-variation-settings: 'opsz' 20, 'wdth' 102, 'ROND' 40, 'GRAD' var(--grad);
-}
-
-.tile-sub {
-  margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 520;
-  color: var(--ink-muted);
-}
-
-.app-tile.is-running .tile-sub { color: var(--on-live-muted); }
-
-.tile-actions { display: flex; gap: 8px; }
-
-.tile-btn {
-  flex: 1;
-  min-height: 46px;
-  border: none;
-  border-radius: var(--radius-pill);
-  font-family: var(--font-sans);
-  font-size: 0.92rem;
-  font-weight: 620;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background-color 140ms ease, border-radius 140ms ease, transform 110ms ease;
-}
-.tile-btn:active { transform: scale(0.96); border-radius: 14px; }
-.tile-btn-open { background: var(--surface-lowest); color: var(--ink); }
-.tile-btn-open:hover { background: var(--primary-container); color: var(--on-primary-container); }
-.tile-btn-close { background: var(--danger-container); color: var(--on-danger-container); }
-.tile-btn-close:hover { filter: brightness(0.96); }
-
 /* Empty & Toast */
 .empty-state {
   text-align: center;
@@ -477,7 +292,7 @@ body {
   pointer-events: none;
 }
 
-.toast.is-error { background: var(--danger-solid); color: #fff; }
+.toast.is-error { background: var(--danger-solid); color: var(--on-danger-solid); }
 
 .skip-link {
   position: fixed;
@@ -509,12 +324,12 @@ body {
 }
 
 .input-wrap { position: relative; display: flex; align-items: center; }
-.input-wrap input { width: 100%; padding-right: 52px; }
+.input-wrap input { width: 100%; padding-right: 54px; }
 .pass-eye-btn {
-  position: absolute; right: 4px; width: 44px; height: 44px;
+  position: absolute; right: 2px; width: 48px; height: 48px;
   border: none; border-radius: 12px; background: transparent; color: var(--ink-muted);
   display: grid; place-items: center; cursor: pointer;
 }
 .pass-eye-btn:hover { background: var(--surface-low); color: var(--ink); }
-/* DeskDeck squircle logo */
+
 .brand-logo, .header-logo, header img[src*='icon'] { border-radius: 11px !important; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }

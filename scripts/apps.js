@@ -4,14 +4,62 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CONFIG_PATH = path.resolve(__dirname, '..', 'config.json');
+function resolveDataDir() {
+  if (process.env.DESKDECK_DATA_DIR) return path.resolve(process.env.DESKDECK_DATA_DIR);
+  const programData = process.env.ProgramData;
+  const programFiles = process.env.ProgramFiles;
+  if (programData) {
+    const installedData = path.join(programData, 'DeskDeck');
+    let dirExists = false;
+    try {
+      fs.statSync(installedData);
+      dirExists = true;
+    } catch (err) {
+      if (err && (err.code === 'EACCES' || err.code === 'EPERM')) {
+        console.error(`Error: "${installedData}" exists but is not readable from a non-elevated shell (${err.code}).`);
+        console.error('Re-run in an Administrator PowerShell to edit the installed DeskDeck service data, or pass DESKDECK_DATA_DIR to target another folder.');
+        process.exit(1);
+      }
+    }
+    if (dirExists) {
+      try {
+        fs.accessSync(installedData, fs.constants.R_OK);
+        fs.readdirSync(installedData);
+      } catch (err) {
+        if (err && (err.code === 'EACCES' || err.code === 'EPERM')) {
+          console.error(`Error: "${installedData}" exists but is not readable from a non-elevated shell (${err.code}).`);
+          console.error('Re-run in an Administrator PowerShell to edit the installed DeskDeck service data, or pass DESKDECK_DATA_DIR to target another folder.');
+          process.exit(1);
+        }
+      }
+      const legacyServer = programFiles ? path.join(programFiles, 'DeskDeck', 'server.js') : '';
+      if (
+        fs.existsSync(path.join(installedData, 'run-service.cmd')) ||
+        fs.existsSync(path.join(installedData, 'config.json')) ||
+        fs.existsSync(path.join(installedData, 'auth.json')) ||
+        (legacyServer && fs.existsSync(legacyServer))
+      ) {
+        return installedData;
+      }
+    }
+  }
+  return path.resolve(__dirname, '..');
+}
+let cachedDataDir = null;
+function getDataDir() {
+  if (!cachedDataDir) cachedDataDir = resolveDataDir();
+  return cachedDataDir;
+}
+function getConfigPath() {
+  return process.env.DESKDECK_CONFIG_PATH || path.join(getDataDir(), 'config.json');
+}
 
 function readRawConfig() {
-  return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8').replace(/^\uFEFF/, ''));
+  return JSON.parse(fs.readFileSync(getConfigPath(), 'utf8').replace(/^\uFEFF/, ''));
 }
 
 function writeRawConfig(data) {
-  fs.writeFileSync(CONFIG_PATH, JSON.stringify(data, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(getConfigPath(), JSON.stringify(data, null, 2) + '\n', 'utf8');
 }
 
 function parseFlags(args) {
@@ -60,8 +108,10 @@ if (!command || command === 'help' || command === '--help') {
 if (command === 'list') {
   const cfg = readRawConfig();
   if (flags.json) {
+    console.error(`Data folder: ${getDataDir()}`);
     console.log(JSON.stringify(cfg.apps, null, 2));
   } else {
+    console.log(`Data folder: ${getDataDir()}`);
     for (const app of cfg.apps) {
       console.log(`${app.id.padEnd(16)} ${app.name.padEnd(20)} [${app.category}] -> ${app.processNames.join(', ')}`);
     }
@@ -103,9 +153,11 @@ if (command === 'add') {
   const existingIdx = cfg.apps.findIndex((a) => a.id === id);
   if (existingIdx >= 0) {
     cfg.apps[existingIdx] = entry;
+    console.log(`Data folder: ${getDataDir()}`);
     console.log(`Updated "${id}" in config.json.`);
   } else {
     cfg.apps.push(entry);
+    console.log(`Data folder: ${getDataDir()}`);
     console.log(`Added "${id}" to config.json.`);
   }
   writeRawConfig(cfg);
@@ -126,6 +178,7 @@ if (command === 'remove') {
     process.exit(1);
   }
   writeRawConfig(cfg);
+  console.log(`Data folder: ${getDataDir()}`);
   console.log(`Removed "${targetId}" from config.json.`);
   process.exit(0);
 }

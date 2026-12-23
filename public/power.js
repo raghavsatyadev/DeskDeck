@@ -1,46 +1,8 @@
 import { closeAnimatedSheet, openAnimatedSheet, triggerOnceClass } from '/motion.js';
+import { CONFIRM_COPY, copyPlainText, detectCaHintHtml } from '/power-helpers.js';
 import { registerPasskey } from '/webauthn.js';
 
 const LOCAL_PASSKEY_KEY = 'deskdeck_passkey_id';
-
-const CONFIRM_COPY = {
-  sleep: {
-    doubleConfirm: false, danger: false,
-    title: 'Put PC to sleep?',
-    copy: 'Your PC will enter sleep mode and DeskDeck will disconnect until it wakes.',
-    label: 'Sleep',
-  },
-  restart: {
-    doubleConfirm: true, danger: true,
-    title: 'Restart PC?',
-    copy: 'Windows will reboot. DeskDeck will come back automatically on the lock screen.',
-    label: 'Continue',
-    title2: 'Confirm restart (2/2)',
-    copy2: 'Any unsaved work on the PC may be lost. Tap again to restart right now.',
-    label2: 'Yes, Restart Now',
-  },
-  shutdown: {
-    doubleConfirm: true, danger: true,
-    title: 'Shut down PC?',
-    copy: 'Your PC will power off completely and cannot be woken from DeskDeck.',
-    label: 'Continue',
-    title2: 'Confirm shut down (2/2)',
-    copy2: 'Are you sure you want to completely power off the PC now?',
-    label2: 'Yes, Shut Down Now',
-  },
-  'reset-bio': {
-    doubleConfirm: false, danger: true,
-    title: 'Reset saved passkeys?',
-    copy: 'Removes all enrolled Face / Fingerprint passkeys for this host so you can re-enroll.',
-    label: 'Reset',
-  },
-  signout: {
-    doubleConfirm: false, danger: false,
-    title: 'Sign out of DeskDeck?',
-    copy: 'You will need Face / Fingerprint or your ID and password to unlock DeskDeck again.',
-    label: 'Sign out',
-  },
-};
 
 export function createPowerController({
   $, state, api, haptic, showToast, refreshApps, onSignedOut, prefs, device, onPrefsChange, onReorder, onRerunOnboarding, onToggleTheme,
@@ -51,7 +13,7 @@ export function createPowerController({
   let lastOpener = null;
   let lastPingMs = null;
 
-  const SHEET_IDS = ['power-sheet', 'confirm-sheet', 'pin-sheet', 'https-sheet', 'app-action-sheet', 'diagnostics-sheet'];
+  const SHEET_IDS = ['power-sheet', 'confirm-sheet', 'pin-sheet', 'https-sheet', 'diagnostics-sheet'];
 
   function setDeckInert(isInert) {
     const deck = $('deck-view');
@@ -97,42 +59,6 @@ export function createPowerController({
     }
     setDeckInert(true);
     openAnimatedSheet($(sheetId), () => $(focusElId)?.focus());
-  }
-
-  function copyPlainText(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-      return navigator.clipboard.writeText(text);
-    }
-    return new Promise((resolve, reject) => {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      ta.remove();
-      if (ok) resolve();
-      else reject(new Error('Copy not supported'));
-    });
-  }
-
-  function detectCaHintHtml() {
-    const ua = navigator.userAgent || '';
-    if (/iPhone|iPad|iPod/i.test(ua)) {
-      return 'Allow the profile download, install it under <strong>Settings → Profile Downloaded</strong>, then enable trust under <strong>Settings → General → About → Certificate Trust Settings</strong>.';
-    }
-    if (/Pixel/i.test(ua)) {
-      return 'Tap <strong>Keep</strong> if Chrome prompts, then open <strong>Settings → Security &amp; privacy → More security &amp; privacy → Encryption &amp; credentials → Install a certificate → CA certificate → Install anyway</strong> and pick <code>deskdeck-ca.crt</code>.';
-    }
-    if (/SM-|Samsung/i.test(ua)) {
-      return 'Tap <strong>Keep</strong> if Chrome prompts, then open <strong>Settings → Security and privacy → Other security settings → Install from device storage → CA certificate → Install anyway</strong> and pick <code>deskdeck-ca.crt</code>.';
-    }
-    if (/Xiaomi|Redmi|POCO|M20\d\d|22\d{4}|23\d{4}|24\d{4}/i.test(ua)) {
-      return 'Tap <strong>Keep</strong> if Chrome prompts, then open <strong>Settings → Passwords &amp; security → Privacy → Encryption &amp; credentials → Install a certificate → CA certificate</strong> (or search <strong>CA certificate</strong> in Settings) and pick <code>deskdeck-ca.crt</code>.';
-    }
-    return 'Android 11+ blocks one-tap browser CA installs for security. Tap <strong>Keep</strong> if Chrome prompts, open <strong>Settings</strong>, search <strong>CA certificate</strong>, tap <strong>Install anyway</strong>, and pick <code>deskdeck-ca.crt</code>. Using Vivo, OPPO, or another brand? <a href="https://github.com/raghavsatyadev/DeskDeck/issues/new?title=Add+CA+cert+install+steps+for+%3CDevice%2FOS%3E" target="_blank" rel="noopener noreferrer">Share your exact steps</a> so we can add your device.';
   }
 
   function openHttpsSetupSheet() {
@@ -208,7 +134,7 @@ export function createPowerController({
       // Same fallback as the PC Control page when the saved action is not allowed.
       select.value = usable[prefs.quickPowerAction]
         ? prefs.quickPowerAction
-        : usable.lock ? 'lock' : 'unlock';
+        : usable.lock ? 'lock' : usable.sleep ? 'sleep' : 'unlock';
     }
     const isDark = document.documentElement.dataset.theme !== 'light';
     const themeToggle = $('drawer-theme-toggle');
@@ -216,13 +142,31 @@ export function createPowerController({
     const themeSub = $('drawer-theme-sub');
     if (themeSub) themeSub.textContent = isDark ? 'Dark' : 'Light';
 
+    const certBanner = $('cert-expiry-banner');
+    if (certBanner) {
+      const expiring = Boolean(state.wifiInfo?.certExpiringSoon);
+      certBanner.hidden = !expiring;
+      if (expiring) {
+        const d = state.wifiInfo.certDaysRemaining;
+        certBanner.textContent = d <= 0
+          ? 'HTTPS certificate has expired. Run "npm run setup:certs" on your PC.'
+          : `HTTPS certificate expires in ${d} day${d === 1 ? '' : 's'}. Run "npm run setup:certs" on your PC.`;
+      }
+    }
+
     const pingStatus = $('settings-ping-status');
     if (pingStatus) {
       const proto = state.wifiInfo?.isHttps ? 'HTTPS trusted' : 'Wi-Fi LAN';
-      const lockState = state.system?.locked ? 'PC locked' : 'Connected';
-      pingStatus.textContent = typeof lastPingMs === 'number'
-        ? `${proto} · ${lockState} · ${lastPingMs} ms`
-        : `${proto} · ${lockState}`;
+      if (state.pcReachable === false) {
+        pingStatus.textContent = `${proto} · PC unreachable`;
+      } else {
+        const lockState = state.system?.locked === true
+          ? 'PC locked'
+          : state.system?.locked === null ? 'Lock status unknown' : 'Connected';
+        pingStatus.textContent = typeof lastPingMs === 'number'
+          ? `${proto} · ${lockState} · ${lastPingMs} ms`
+          : `${proto} · ${lockState}`;
+      }
     }
 
     const sessionLabel = $('session-section-label');
@@ -277,11 +221,11 @@ export function createPowerController({
         return;
       }
       if (action === 'signout') {
-        await api('/api/logout', { method: 'POST', body: '{}' }).catch(() => {});
+        await api('/api/logout', { method: 'POST', body: '{}' });
         onSignedOut();
         return;
       }
-      await api('/api/system/power', { method: 'POST', body: JSON.stringify({ action }) });
+      await api('/api/system/power', { method: 'POST', body: JSON.stringify({ action }), timeoutMs: 20000 });
       const labels = {
         lock: 'PC locked',
         sleep: 'Putting PC to sleep…',
@@ -332,9 +276,16 @@ export function createPowerController({
       try {
         await copyPlainText('CA certificate');
         showToast('Copied “CA certificate” — paste in Settings search');
-      } catch {
-        showToast('Search “CA certificate” in Settings');
-      }
+      } catch { showToast('Search “CA certificate” in Settings'); }
+    });
+    $('copy-https-url-btn')?.addEventListener('click', async () => {
+      const url = state.wifiInfo?.httpsUrl;
+      if (!url) return;
+      haptic(10);
+      try {
+        await copyPlainText(url);
+        showToast('Secure address copied');
+      } catch { showToast('Select the address above to copy', true); }
     });
 
     for (const id of SHEET_IDS) {
@@ -355,13 +306,15 @@ export function createPowerController({
       try {
         const data = await api('/api/apps');
         lastPingMs = Math.max(1, Math.round(performance.now() - start));
+        state.pcReachable = true;
         if (Array.isArray(data.apps)) state.apps = data.apps;
         if (data.system) state.system = data.system;
         syncSheetState();
         showToast(`PC reachable (${lastPingMs} ms)`);
       } catch (err) {
         lastPingMs = null;
-        if (statusEl) statusEl.textContent = 'PC unreachable';
+        state.pcReachable = false;
+        syncSheetState();
         showToast(err.message || 'Could not reach PC', true);
       } finally {
         btn.disabled = false;
@@ -469,14 +422,20 @@ export function createPowerController({
       btn.disabled = true;
       haptic(15);
       try {
-        const res = await api('/api/system/unlock', { method: 'POST', body: JSON.stringify({ pin }) });
+        const res = await api('/api/system/unlock', { method: 'POST', body: JSON.stringify({ pin }), timeoutMs: 30000 });
         $('win-pin').value = '';
         closeAllSheets();
         if (res.system) {
           state.system = res.system;
           $('lock-banner').hidden = !(state.system.locked && state.permissions.unlock);
         }
-        showToast(res.system?.locked ? 'PIN sent — still locked (check PIN)' : 'Windows unlocked');
+        showToast(
+          res.system?.locked === true
+            ? 'PIN sent — still locked (check PIN)'
+            : res.system?.locked === null
+              ? 'PIN sent — lock status unknown'
+              : 'Windows unlocked'
+        );
       } catch (err) {
         showToast(err.message, true);
       } finally {

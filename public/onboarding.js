@@ -19,6 +19,8 @@ export function createOnboardingController({
 }) {
   let active = false;
   let stepIndex = 0;
+  let pushedSteps = 0;
+  let unwinding = false;
   let steps = PHONE_STEPS;
   // 'checking' | 'ok' | 'failed'
   let connection = 'checking';
@@ -119,7 +121,8 @@ export function createOnboardingController({
   function goTo(index, { fromPop = false } = {}) {
     if (!fromPop && index > stepIndex) {
       window.history.pushState({ deskdeckOnbStep: index }, '');
-    } else if (!fromPop && index < stepIndex && window.history.state?.deskdeckOnbStep !== undefined) {
+      pushedSteps += 1;
+    } else if (!fromPop && index < stepIndex && pushedSteps > 0) {
       window.history.back();
       return;
     }
@@ -127,15 +130,30 @@ export function createOnboardingController({
     render({ entering: true });
   }
 
+  function unwindHistory() {
+    if (pushedSteps > 0) {
+      const delta = -pushedSteps;
+      pushedSteps = 0;
+      unwinding = true;
+      window.history.go(delta);
+    }
+  }
+
   function open(resetToStart = true) {
     draft = { ...prefs };
     steps = isComputerView() ? COMPUTER_STEPS : PHONE_STEPS;
-    if (resetToStart) stepIndex = 0;
+    if (resetToStart) { stepIndex = 0; pushedSteps = 0; }
     active = true;
     $('onboarding-view').hidden = false;
     $('deck-view').hidden = true;
     render({ entering: true });
     checkConnection();
+  }
+
+  function close() {
+    active = false;
+    $('onboarding-view').hidden = true;
+    unwindHistory();
   }
 
   function finish(commitDraft = true) {
@@ -149,6 +167,7 @@ export function createOnboardingController({
     active = false;
     $('onboarding-view').hidden = true;
     $('deck-view').hidden = false;
+    unwindHistory();
     onComplete();
   }
 
@@ -257,13 +276,15 @@ export function createOnboardingController({
     device.onInstallStateChange(() => { if (active) render(); });
 
     window.addEventListener('popstate', () => {
+      if (unwinding) { unwinding = false; return; }
       if (!active) return;
       if (document.querySelector('.sheet-backdrop:not([hidden])')) return;
       if (stepIndex > 0) {
+        if (pushedSteps > 0) pushedSteps -= 1;
         goTo(stepIndex - 1, { fromPop: true });
       }
     });
   }
 
-  return { bind, open, isActive: () => active, render };
+  return { bind, open, close, isActive: () => active, render };
 }

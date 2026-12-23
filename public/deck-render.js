@@ -34,9 +34,15 @@ export function buildIconBoxHtml(state, app, innerOnly = false) {
 }
 
 export function renderHeroSummary($, state) {
+  const headline = $('hero-headline');
+  if (!state.hasLoadedApps) {
+    headline.textContent = 'Connecting…';
+    const ctxLabel = $('hero-context-label');
+    if (ctxLabel) ctxLabel.textContent = getHeroContextLabel(state.homeMode);
+    return;
+  }
   const total = state.apps.length;
   const running = state.apps.filter((a) => a.running).length;
-  const headline = $('hero-headline');
 
   if (total === 0) headline.textContent = 'No apps wired';
   else if (running === 0) headline.textContent = 'Desk is quiet';
@@ -88,9 +94,21 @@ function attachLogoErrorHandlers(state, container) {
 export function renderAppTiles($, state, items) {
   const grid = $('app-grid');
   grid.classList.toggle('is-reordering', state.reordering);
+  grid.classList.toggle('is-stale', state.pcReachable === false);
   const empty = $('empty-state');
   const slideDir = state.filterSlideDir;
   state.filterSlideDir = 0;
+
+  if (!state.hasLoadedApps) {
+    empty.hidden = true;
+    grid.innerHTML = Array.from({ length: 6 }, () => `
+      <div class="app-tile is-skeleton" aria-hidden="true">
+        <div class="tile-head"><div class="skeleton-icon"></div></div>
+        <div class="tile-meta"><div class="skeleton-bar"></div></div>
+      </div>
+    `).join('');
+    return;
+  }
 
   let animName = '';
   if (!state.hasRenderedOnce) animName = 'animate-in';
@@ -99,6 +117,15 @@ export function renderAppTiles($, state, items) {
 
   if (items.length === 0) {
     grid.innerHTML = '';
+    const titleEl = empty.querySelector('.empty-title');
+    const copyEl = empty.querySelector('.empty-copy');
+    if (state.apps.length === 0) {
+      if (titleEl) titleEl.textContent = 'No apps configured';
+      if (copyEl) copyEl.innerHTML = 'Wire apps in <code>config.json</code> or run <code>npm run apps</code> on your PC.';
+    } else {
+      if (titleEl) titleEl.textContent = 'Nothing running here';
+      if (copyEl) copyEl.innerHTML = 'Switch filters or wire new apps in <code>config.json</code>.';
+    }
     empty.hidden = false;
     state.hasRenderedOnce = true;
     if (animName) triggerOnceClass(empty, animName, 320);
@@ -107,6 +134,7 @@ export function renderAppTiles($, state, items) {
   empty.hidden = true;
   state.hasRenderedOnce = true;
 
+  const totalCount = items.length;
   grid.innerHTML = items
     .map((app, index) => {
       const isBusy = state.busyIds.has(app.id);
@@ -118,21 +146,32 @@ export function renderAppTiles($, state, items) {
       const statusLabel = app.running ? 'Running' : 'Idle';
       const catLabel = CATEGORY_LABELS[app.category] || app.category;
       const safeId = escapeHtml(app.id);
+      const safeName = escapeHtml(app.name);
 
       const actionBtn = app.running
         ? `<button type="button" class="tile-btn tile-btn-close" data-action="close" data-id="${safeId}">Close</button>`
         : `<button type="button" class="tile-btn tile-btn-open" data-action="open" data-id="${safeId}">Open</button>`;
 
+      const moveBtns = state.reordering
+        ? `<div class="reorder-move-row">
+             <button type="button" class="reorder-move-btn" data-move="up" data-id="${safeId}" aria-label="Move ${safeName} earlier"${index === 0 ? ' disabled' : ''}>&uarr;</button>
+             <button type="button" class="reorder-move-btn" data-move="down" data-id="${safeId}" aria-label="Move ${safeName} later"${index === totalCount - 1 ? ' disabled' : ''}>&darr;</button>
+           </div>`
+        : '';
+
       return `
         <article class="app-tile${runClass}${busyClass}${animClass}"${animStyle} data-app-id="${safeId}">
-          <div class="tile-head">
-            ${buildIconBoxHtml(state, app, false)}
-            <span class="status-pill"><span class="status-dot"></span>${statusLabel}</span>
-          </div>
-          <div class="tile-meta">
-            <h2 class="tile-name">${escapeHtml(app.name)}</h2>
-            <p class="tile-sub">${escapeHtml(catLabel)}</p>
-          </div>
+          <button type="button" class="tile-main-btn" data-tile-open="${safeId}" aria-label="${safeName}, ${statusLabel}"${state.reordering ? ' tabindex="-1"' : ''}>
+            <div class="tile-head">
+              ${buildIconBoxHtml(state, app, false)}
+              <span class="status-pill"><span class="status-dot"></span>${statusLabel}</span>
+            </div>
+            <div class="tile-meta">
+              <h2 class="tile-name">${safeName}</h2>
+              <p class="tile-sub">${escapeHtml(catLabel)}</p>
+            </div>
+          </button>
+          ${state.reordering ? moveBtns : `<button type="button" class="tile-more-btn" data-tile-menu="${safeId}" aria-label="More actions for ${safeName}">Actions</button>`}
           <div class="tile-actions">${actionBtn}</div>
         </article>
       `;

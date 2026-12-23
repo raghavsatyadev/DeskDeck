@@ -9,7 +9,7 @@
 Protected by per-user login and Face / Fingerprint WebAuthn passkeys over local HTTPS, strictly limited to your Wi-Fi subnet.
 
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%2010%2F11%20%7C%20Mobile%20PWA-1b6b46?style=flat-square)](#install)
-[![Runtime](https://img.shields.io/badge/Runtime-Node.js%2020%2B-3b4cca?style=flat-square)](#manual-install)
+[![Runtime](https://img.shields.io/badge/Runtime-Node.js%2022%2B-3b4cca?style=flat-square)](#manual-install)
 
 </div>
 
@@ -75,7 +75,7 @@ Help me install and configure DeskDeck on this Windows PC and my Android phone: 
    - Files written outside the clone (Windows startup task, firewall rules, certificates)
 
 3. Give me a clear review summary of what DeskDeck runs and changes, plus any risks or missing
-   prerequisites (Node.js 20+). Ask for my explicit approval before running anything.
+   prerequisites (Node.js 22+). Ask for my explicit approval before running anything.
 
 4. After I approve, follow skills/deskdeck-install/SKILL.md to:
    - Ask me for the login username(s) and password(s) I want, and run npm run set-auth for each.
@@ -93,7 +93,7 @@ Help me install and configure DeskDeck on this Windows PC and my Android phone: 
 
 ### Manual install
 
-Requires **Node.js 20+** on Windows. Replace `yourid` and `yourpassword` with your own login, then run in PowerShell:
+Requires **Node.js 22+** on Windows. Replace `yourid` and `yourpassword` with your own login, then run in PowerShell:
 
 ```powershell
 git clone https://github.com/raghavsatyadev/DeskDeck.git
@@ -104,19 +104,29 @@ npm run setup:certs
 npm start
 ```
 
-DeskDeck auto-detects your Windows Wi-Fi adapter, binds only to that Wi-Fi IPv4 address, and prints both the HTTP URL (`http://192.168.1.50:8420`) and the HTTPS `.nip.io` domain (`https://deskdeck.192-168-1-50.nip.io:8443`). Because every PC has its own local Wi-Fi IP, `npm run setup:certs` generates a machine-local Root CA and IP-matched server certificate in `certs/` (gitignored — no static certificate is ever committed to the repo). If your PC's Wi-Fi IP changes later, re-run `npm run setup:certs` and restart DeskDeck; it reuses your local Root CA so phones stay trusted.
+DeskDeck prefers your Windows Wi-Fi adapter (falling back to Ethernet if no Wi-Fi adapter is active), binds only to that LAN IPv4 address, and prints both the HTTP URL (`http://192.168.1.50:8420`) and the HTTPS `.nip.io` domain (`https://deskdeck.192-168-1-50.nip.io:8443`). Note that `.nip.io` needs DNS access to resolve the LAN IP; once loaded, the installed PWA keeps a small offline shell so it shows a "PC not reachable" screen when your PC is off. Because every PC has its own local IP, `npm run setup:certs` generates a machine-local Root CA and IP-matched server certificate in `certs/` (gitignored — no static certificate is ever committed to the repo). If your PC's IP changes later, re-run `npm run setup:certs` and restart DeskDeck; it reuses your local Root CA so phones stay trusted.
 
-- **Start silently with Windows:** run `.\scripts\install-startup.ps1` once as Administrator (starts even on the Windows lock screen; logs go to `tmp/deskdeck.log`). Remove it later with `.\scripts\uninstall-startup.ps1`.
-- **Phone cannot reach the PC:** run `.\scripts\setup-firewall.ps1` once as Administrator to allow ports `8420` and `8443` on `Profile Private` and `InterfaceType Wireless`.
+- **Start silently with Windows:** run `.\scripts\install-startup.ps1` once as Administrator. It registers a `SYSTEM` boot task (starts even on the Windows lock screen) that runs `server.js` directly from your project folder so you or AI agents can edit the code without reinstalling, while storing `config.json`, `auth.json`, `passkeys.json`, `revoked-sessions.json`, `certs/`, and rotated logs in admin-only `C:\ProgramData\DeskDeck`. Remove the task later with `.\scripts\uninstall-startup.ps1`.
+  - **Security note:** because the `SYSTEM` startup task runs code directly from your user-writable project folder, any program running as your Windows user account (including AI agents or scripts) can change code that runs with elevated (`SYSTEM`) rights. Only install the startup task on a personal machine where you accept that trade-off, or run `npm start` manually under your user account instead.
+- **Phone cannot reach the PC:** run `.\scripts\setup-firewall.ps1` once as Administrator to allow ports `8420` and `8443` on Private networks for the local subnet (`Profile Private`, `RemoteAddress LocalSubnet`).
 - **Install on Android (standalone app + Face / Fingerprint passkeys):**
-  - **In-browser (no cable or ADB needed):** open `http://<wifi-ip>:8420` on your phone, tap **Install HTTPS certificate & app**, tap **1. Download `deskdeck-ca.crt`** (tap **Keep** if Chrome prompts), install it under **Settings -> Security & privacy -> More security & privacy -> Encryption & credentials -> Install a certificate -> CA certificate**, then return to Chrome, tap **Open secure address**, and tap **Menu (⋮) -> Install and create shortcut (or Add to Home screen) -> Install**.
+  - **In-browser (no cable or ADB needed):** open `http://<wifi-ip>:8420/setup` on your phone, tap **1. Download `deskdeck-ca.crt`** (tap **Keep** if Chrome prompts), install it under **Settings -> Security & privacy -> More security & privacy -> Encryption & credentials -> Install a certificate -> CA certificate**, then return to Chrome, tap **2. Open secure DeskDeck**, and tap **Menu (⋮) -> Install and create shortcut (or Add to Home screen) -> Install**.
   - **Over ADB (USB or Wireless Debugging):** run `npm run install:android -- -Device <phone-ip-or-serial> -OpenCertSettings` to push `deskdeck-ca.crt` to your phone's Downloads folder and open Security settings, trust the CA certificate, then run `npm run install:android -- -Device <phone-ip-or-serial> -OpenBrowser` and tap **Menu (⋮) -> Install and create shortcut -> Install** in Chrome.
 
-## Wi-Fi only protection
+## Upgrading an existing install
 
-- The HTTP server binds directly to your Wi-Fi IPv4 address (never `0.0.0.0`, Ethernet, WSL, or VPN interfaces).
-- Every incoming request is checked against the Wi-Fi subnet mask (plus `127.0.0.1` when `server.allowLocalhost` is `true`).
-- Passwords are stored salted and hashed (`scrypt`) in `auth.json` (gitignored). Sessions use signed `HttpOnly; SameSite=Strict` cookies, and `/api/login` is rate-limited.
+- **Old configs and passkeys:** existing `config.json`, `auth.json`, `passkeys.json`, and `certs/` files continue to work without manual edits.
+- **Saved sessions:** after updating, existing sessions sign in once more because session cookies are now bound to each user's password hash (changing a password immediately signs out old sessions for that user).
+- **Startup task:** re-run `.\scripts\install-startup.ps1` as Administrator to point the SYSTEM task at your project folder, clean up any older `C:\Program Files\DeskDeck` copy, and keep your `config.json`, `auth.json`, `passkeys.json`, and `certs/` in admin-only `C:\ProgramData\DeskDeck` (pass `-SyncConfig` if you want to overwrite files already in `ProgramData`). To manage users or renew certs for a SYSTEM install, run `npm run set-auth` or `npm run setup:certs` in an Administrator PowerShell (they auto-detect `C:\ProgramData\DeskDeck`, or set `$env:DESKDECK_DATA_DIR`).
+- **10.x.x.x networks:** if your LAN uses a `10.1.x.x`–`10.255.x.x` address and you generated certs with an older version, run `npm run setup:certs -- -ForceNewCA` and re-trust the new `deskdeck-ca.crt` on your phone.
+
+## LAN-only protection
+
+- The server binds directly to your Wi-Fi IPv4 address (or Ethernet if no Wi-Fi adapter is active; never `0.0.0.0`, WSL, or VPN interfaces).
+- Every incoming request is checked against the LAN subnet mask (plus `127.0.0.1` when `server.allowLocalhost` is `true`) and an allowed `Host` header list.
+- When HTTPS is active, plain HTTP requests on the LAN redirect to HTTPS, except `/setup` and `/deskdeck-ca.crt` (plain HTTP `/` automatically forwards browsers that already trust the local CA to HTTPS and shows the setup guide otherwise).
+- Passwords are stored salted and hashed (`scrypt`) in `auth.json` (gitignored). Sessions use signed `HttpOnly; SameSite=Strict` cookies, logout revocations persist across restarts, password changes invalidate old sessions for that user, and `/api/login` is rate-limited.
+- Configured `httpsProxies` subdomains require a DeskDeck login by default; set `"public": true` on a proxy entry only if you want it open to the LAN without signing in.
 
 ## Configure apps and users
 
@@ -170,6 +180,7 @@ For multiple users, add passwords with `npm run set-auth -- <user> <password>` a
 - `appOrder`: saved automatically per user when they reorder tiles.
 - `permissions.power`: `true` (all power controls), `false` (none), or an array subset of `["lock", "sleep", "restart", "shutdown"]`.
 - `permissions.unlock`: whether the user can unlock or sign in to Windows with a PIN.
+- **Note:** if `"users"` is omitted from `config.json`, every authenticated user gets access to all apps, all power controls, and Windows unlock.
 
 </details>
 

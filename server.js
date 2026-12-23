@@ -7,35 +7,21 @@ import { closeApp, getAppStatus, getRunningProcessMap, openApp } from './lib/app
 import { createAuthManager } from './lib/auth.js';
 import { createDiagnosticsManager } from './lib/diagnostics.js';
 import { getUserAccess, loadConfig, reorderApps } from './lib/config.js';
-import { readJsonBody, readRawBody, rejectIfCrossOriginPost, sendJson, serveStatic } from './lib/http-utils.js';
+import { readJsonBody, rejectIfCrossOriginPost, sendJson, serveStatic, streamFile } from './lib/http-utils.js';
 import { getAppIconPath } from './lib/icons.js';
-import { isClientAllowed, isLoopback, normalizeIp, resolveWifiInterface } from './lib/network.js';
+import { isClientAllowed, isHostAllowed, isLoopback, normalizeIp, readCertExpiryInfo } from './lib/network.js';
 import { handleHttpsProxy, matchHttpsProxy } from './lib/proxy.js';
+import { attachProxyUpgrade, handleHttpToHttpsRedirect, handleLoginPost, handleProxyAuthHandover, waitForWifi, watchInterfaceIpChange } from './lib/server-helpers.js';
 import { getSystemStatus, runPowerAction, unlockWindowsWithPin } from './lib/system.js';
 import { createWebAuthnManager, isValidRpId } from './lib/webauthn.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CONFIG_PATH = process.env.DESKDECK_CONFIG_PATH || path.join(__dirname, 'config.json');
-const AUTH_PATH = process.env.DESKDECK_AUTH_PATH || path.join(__dirname, 'auth.json');
-const PASSKEYS_PATH = process.env.DESKDECK_PASSKEYS_PATH || path.join(__dirname, 'passkeys.json');
-const CERTS_DIR = path.join(__dirname, 'certs');
+const DATA_DIR = process.env.DESKDECK_DATA_DIR ? path.resolve(process.env.DESKDECK_DATA_DIR) : __dirname;
+const CONFIG_PATH = process.env.DESKDECK_CONFIG_PATH || path.join(DATA_DIR, 'config.json');
+const AUTH_PATH = process.env.DESKDECK_AUTH_PATH || path.join(DATA_DIR, 'auth.json');
+const PASSKEYS_PATH = process.env.DESKDECK_PASSKEYS_PATH || path.join(DATA_DIR, 'passkeys.json');
+const CERTS_DIR = process.env.DESKDECK_CERTS_DIR ? path.resolve(process.env.DESKDECK_CERTS_DIR) : path.join(DATA_DIR, 'certs');
 const PUBLIC_DIR = path.join(__dirname, 'public');
-
-async function waitForWifi(serverConfig) {
-  const retryDelayMs = 3000;
-  let attempts = 0;
-  while (true) {
-    try {
-      return resolveWifiInterface(serverConfig);
-    } catch (err) {
-      if (attempts === 0 || attempts % 10 === 0) {
-        console.log(`[lan] Waiting for Wi-Fi or Ethernet interface... (${err.message})`);
-      }
-      attempts += 1;
-      await new Promise((r) => setTimeout(r, retryDelayMs));
-    }
-  }
-}
 
 async function main() {
   const initialConfig = loadConfig(CONFIG_PATH);
@@ -43,13 +29,17 @@ async function main() {
   const port = Number(process.env.DESKDECK_PORT || initialConfig.server.port || 8420);
   const allowLocalhost = initialConfig.server.allowLocalhost !== false;
   const auth = createAuthManager(AUTH_PATH);
-  const diagnostics = createDiagnosticsManager(__dirname);
+  const diagnostics = createDiagnosticsManager(DATA_DIR);
   const webauthn = createWebAuthnManager(PASSKEYS_PATH);
+  webauthn.migrateLegacyPasskeys(auth.getDefaultUsername());
   const httpsPort = Number(process.env.DESKDECK_HTTPS_PORT || initialConfig.server.httpsPort || 8443);
   const dashedIp = wifi.address.replaceAll('.', '-');
   const httpsDomain = 'deskdeck.' + dashedIp + '.nip.io';
+  const mainHttpsOrigin = `https://${httpsDomain}:${httpsPort}`;
 
   let httpsActive = false;
+  let httpsRedirectReady = false;
+  let certExpiry = null;
 
   const handler = async (req, res) => {
     try {
@@ -70,16 +60,24 @@ async function main() {
     const rpId = url.hostname;
     const pathname = url.pathname;
     const expectedOrigin = url.origin;
+    const configNow = loadConfig(CONFIG_PATH);
 
-    if (isHttps) {
-      const proxyEntry = matchHttpsProxy(url.hostname, loadConfig(CONFIG_PATH).httpsProxies);
-      if (proxyEntry) {
-        return handleHttpsProxy(req, res, proxyEntry, __dirname);
-      }
+    if (!isHostAllowed(url.hostname, {
+      wifiAddress: wifi.address,
+      httpsDomain,
+      dashedIp,
+      allowLocalhost,
+      isHttps,
+      httpsProxies: configNow.httpsProxies,
+    })) {
+      return sendJson(res, 421, { error: 'Host header is not allowed.' });
     }
 
-    if (rejectIfCrossOriginPost(req, res, pathname, expectedOrigin)) {
-      return;
+    if (isHttps) {
+      const proxyEntry = matchHttpsProxy(url.hostname, configNow.httpsProxies);
+      if (proxyEntry) {
+        return handleHttpsProxy(req, res, proxyEntry, DATA_DIR, { auth, mainHttpsOrigin, fallbackDir: __dirname });
+      }
     }
 
     if (pathname === '/deskdeck-ca.crt' && req.method === 'GET') {
@@ -91,39 +89,36 @@ async function main() {
       const disposition = /iPhone|iPad|iPod/i.test(ua)
         ? 'inline; filename="deskdeck-ca.crt"'
         : 'attachment; filename="deskdeck-ca.crt"';
-      res.writeHead(200, {
+      return streamFile(res, caPath, {
         'Content-Type': 'application/x-x509-ca-cert',
         'Content-Disposition': disposition,
         'Cache-Control': 'no-store',
       });
-      fs.createReadStream(caPath).pipe(res);
+    }
+
+    if (!isHttps && httpsActive && httpsRedirectReady) {
+      if (handleHttpToHttpsRedirect(req, res, {
+        url,
+        pathname,
+        clientIp,
+        httpsPort,
+        mainHttpsOrigin,
+        certsDir: CERTS_DIR,
+      })) {
+        return;
+      }
+    }
+
+    if (rejectIfCrossOriginPost(req, res, pathname, expectedOrigin)) {
       return;
     }
 
+    if (isHttps && pathname === '/__deskdeck_proxy_auth' && req.method === 'GET') {
+      return handleProxyAuthHandover(req, res, { url, config: configNow, auth, dashedIp, httpsPort });
+    }
+
     if (pathname === '/login' && req.method === 'POST') {
-      try {
-        const raw = await readRawBody(req);
-        const params = new URLSearchParams(raw);
-        const result = auth.login(clientIp, params.get('username'), params.get('password'), isHttps);
-        if (!result.ok) {
-          const msg = encodeURIComponent(result.error || 'Invalid ID or password.');
-          res.writeHead(303, { Location: `/?error=${msg}`, 'Cache-Control': 'no-store' });
-          res.end();
-          return;
-        }
-        res.writeHead(303, {
-          Location: '/',
-          'Set-Cookie': result.cookie,
-          'Cache-Control': 'no-store',
-        });
-        res.end();
-        return;
-      } catch (err) {
-        const msg = encodeURIComponent(err.message || 'Login failed');
-        res.writeHead(303, { Location: `/?error=${msg}`, 'Cache-Control': 'no-store' });
-        res.end();
-        return;
-      }
+      return handleLoginPost(req, res, { auth, clientIp, isHttps });
     }
 
     if (!pathname.startsWith('/api/')) {
@@ -139,7 +134,6 @@ async function main() {
       if (pathname === '/api/auth/status' && req.method === 'GET') {
         const session = auth.getSession(req);
         const canUseWebAuthn = isHttps && isValidRpId(rpId);
-        const defaultUser = auth.getDefaultUsername();
         const access = session ? getUserAccess(config, session.username) : null;
         return sendJson(res, 200, {
           authenticated: Boolean(session),
@@ -149,21 +143,27 @@ async function main() {
             interface: wifi.name,
             address: wifi.address,
             port: isHttps ? httpsPort : port,
+            httpPort: port,
             httpsUrl: httpsActive ? `https://${httpsDomain}:${httpsPort}` : null,
             httpsDomain: httpsActive ? `${httpsDomain}:${httpsPort}` : null,
             caCertUrl: fs.existsSync(path.join(CERTS_DIR, 'deskdeck-ca.crt')) ? '/deskdeck-ca.crt' : null,
             isHttps,
+            ...(session && certExpiry ? {
+              certExpiresAt: certExpiry.expiresAt,
+              certDaysRemaining: certExpiry.daysRemaining,
+              certExpiringSoon: certExpiry.expiringSoon,
+            } : {}),
           },
           webauthn: {
             available: canUseWebAuthn,
             hasPasskeys: canUseWebAuthn && (
               session
-                ? webauthn.hasPasskeys(rpId, session.username, defaultUser)
+                ? webauthn.hasPasskeys(rpId, session.username)
                 : webauthn.hasPasskeys(rpId)
             ),
             rpId: canUseWebAuthn ? rpId : null,
             credentialIds: session && canUseWebAuthn
-              ? webauthn.getCredentialIds(rpId, session.username, defaultUser)
+              ? webauthn.getCredentialIds(rpId, session.username)
               : [],
           },
         });
@@ -173,7 +173,7 @@ async function main() {
         if (!isHttps || !isValidRpId(rpId)) {
           return sendJson(res, 400, { error: 'Biometric login requires HTTPS with a domain name.' });
         }
-        return sendJson(res, 200, webauthn.createLoginOptions(rpId));
+        return sendJson(res, 200, webauthn.createLoginOptions(rpId, clientIp));
       }
 
       if (pathname === '/api/webauthn/login/verify' && req.method === 'POST') {
@@ -185,7 +185,6 @@ async function main() {
           rpId,
           origin: expectedOrigin,
           body,
-          defaultUsername: auth.getDefaultUsername(),
         });
         if (!result.username || !auth.hasUser(result.username)) {
           return sendJson(res, 401, { error: 'Passkey account no longer exists.' });
@@ -255,13 +254,11 @@ async function main() {
           res.end();
           return;
         }
-        res.writeHead(200, {
+        return streamFile(res, iconPath, {
           'Content-Type': 'image/png',
           'Cache-Control': 'no-cache',
           'X-Content-Type-Options': 'nosniff',
         });
-        fs.createReadStream(iconPath).pipe(res);
-        return;
       }
 
       if (pathname === '/api/system/status' && req.method === 'GET') {
@@ -334,11 +331,11 @@ async function main() {
         if (!isHttps || !isValidRpId(rpId)) {
           return sendJson(res, 400, { error: `Open DeskDeck via https://${httpsDomain}:${httpsPort} to enroll Face/Fingerprint.` });
         }
-        return sendJson(res, 200, webauthn.createRegisterOptions(rpId, session.username, auth.getDefaultUsername()));
+        return sendJson(res, 200, webauthn.createRegisterOptions(rpId, session.username));
       }
 
       if (pathname === '/api/webauthn/clear' && req.method === 'POST') {
-        return sendJson(res, 200, webauthn.clearPasskeys(rpId, session.username, auth.getDefaultUsername()));
+        return sendJson(res, 200, webauthn.clearPasskeys(rpId, session.username));
       }
 
       if (pathname === '/api/webauthn/register/verify' && req.method === 'POST') {
@@ -379,9 +376,12 @@ async function main() {
 
       return sendJson(res, 404, { error: 'Not found' });
     } catch (err) {
-      diagnostics.log('E', 'http', `${req.method} ${pathname}: ${err.message}`);
-      console.error(`[error] ${req.method} ${pathname}:`, err.message);
-      return sendJson(res, 500, { error: err.message || 'Internal server error' });
+      const status = Number.isInteger(err.status) ? err.status : 500;
+      if (status >= 500) {
+        diagnostics.log('E', 'http', `${req.method} ${pathname}: ${err.message}`);
+        console.error(`[error] ${req.method} ${pathname}:`, err.message);
+      }
+      return sendJson(res, status, { error: err.message || 'Internal server error' });
     }
     } catch (outerErr) {
       console.error('[fatal-req]', outerErr.message);
@@ -389,10 +389,20 @@ async function main() {
     }
   };
 
+  const upgradeOpts = {
+    wifi,
+    allowLocalhost,
+    httpsDomain,
+    dashedIp,
+    loadConfig,
+    configPath: CONFIG_PATH,
+    auth,
+  };
+
   const wifiServer = http.createServer(handler);
   wifiServer.on('error', (err) => {
     console.error('[http]', err.message);
-    if (err.code === 'EADDRINUSE' || err.code === 'EACCES') {
+    if (err.code === 'EADDRINUSE' || err.code === 'EACCES' || err.code === 'EADDRNOTAVAIL') {
       process.exit(1);
     }
   });
@@ -428,14 +438,27 @@ async function main() {
   const keyPath = path.join(CERTS_DIR, 'server.key');
   if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
     try {
+      certExpiry = readCertExpiryInfo(certPath, { httpsDomain, wifiAddress: wifi.address });
+      if (!certExpiry) {
+        console.warn('[https] Could not inspect server certificate metadata; keeping HTTP active without redirecting to HTTPS.');
+      } else if (!certExpiry.validForRedirect) {
+        const reason = certExpiry.expired
+          ? `certificate expired (${certExpiry.expiresAt})`
+          : `certificate does not cover ${httpsDomain} or ${wifi.address}`;
+        console.warn(`[https] ${reason}. Keeping HTTP active without redirecting to HTTPS until you run "npm run setup:certs".`);
+      } else if (certExpiry.expiringSoon) {
+        console.warn(`[https] Server certificate expires in ${certExpiry.daysRemaining} day(s) (${certExpiry.expiresAt}). Run "npm run setup:certs" to renew.`);
+      }
       const tlsOptions = {
         cert: fs.readFileSync(certPath),
         key: fs.readFileSync(keyPath),
       };
       const httpsWifiServer = https.createServer(tlsOptions, handler);
+      attachProxyUpgrade(httpsWifiServer, upgradeOpts);
       httpsWifiServer.on('error', (err) => console.warn('[https]', err.message));
       httpsWifiServer.listen(httpsPort, wifi.address, () => {
         httpsActive = true;
+        httpsRedirectReady = Boolean(certExpiry?.validForRedirect);
         console.log(`  HTTPS URL : https://${httpsDomain}:${httpsPort}`);
         for (const key of Object.keys(initialConfig.httpsProxies || {})) {
           console.log(`  Proxy URL : https://${key}.${dashedIp}.nip.io:${httpsPort}`);
@@ -443,6 +466,7 @@ async function main() {
       });
       if (allowLocalhost && wifi.address !== '127.0.0.1') {
         const httpsLocal = https.createServer(tlsOptions, handler);
+        attachProxyUpgrade(httpsLocal, upgradeOpts);
         httpsLocal.listen(httpsPort, '127.0.0.1');
         httpsLocal.on('error', () => {});
       }
@@ -450,6 +474,8 @@ async function main() {
       console.warn(`[https] Disabled — could not load TLS certificate/key: ${err.message}`);
     }
   }
+
+  watchInterfaceIpChange({ wifi, initialServerConfig: initialConfig.server, loadConfig, configPath: CONFIG_PATH });
 }
 
 main().catch((err) => {

@@ -160,26 +160,28 @@ export function initDiagnosticsUi({ showToast, openSheet, closeSheet }) {
   [titleInput, descInput].forEach((el) => el?.addEventListener('input', updatePreview));
   [kindSelect, incEnv, incLogs].forEach((el) => el?.addEventListener('change', updatePreview));
 
-  copyBtn?.addEventListener('click', async () => {
-    const text = currentPayload().fullMarkdown;
-    let copied = false;
+  async function copyText(text) {
     try {
       if (navigator.clipboard?.writeText && window.isSecureContext) {
         await navigator.clipboard.writeText(text);
-        copied = true;
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.cssText = 'position:fixed;opacity:0';
-        document.body.appendChild(ta);
-        ta.select();
-        copied = document.execCommand('copy');
-        ta.remove();
+        return true;
       }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return Boolean(ok);
     } catch {
-      copied = false;
+      return false;
     }
+  }
+
+  copyBtn?.addEventListener('click', async () => {
+    const copied = await copyText(currentPayload().fullMarkdown);
     showToast(
       copied ? 'Redacted report copied to clipboard.' : 'Could not copy automatically — select the preview text manually.',
       !copied
@@ -189,7 +191,11 @@ export function initDiagnosticsUi({ showToast, openSheet, closeSheet }) {
   submitBtn?.addEventListener('click', async () => {
     const payload = currentPayload();
     if (payload.wasTruncated) {
-      try { await navigator.clipboard?.writeText(payload.fullMarkdown); } catch {}
+      const copied = await copyText(payload.fullMarkdown);
+      if (!copied) {
+        showToast('Could not copy full logs — copy from Preview before submitting.', true);
+        return;
+      }
       showToast('Full redacted logs copied to clipboard — paste into GitHub.');
     }
     window.open(payload.url, '_blank', 'noopener,noreferrer');

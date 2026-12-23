@@ -16,7 +16,7 @@ namespace DeskHelper
         {
             if (args.Length == 0)
             {
-                Console.Error.WriteLine("Usage: DeskHelper <status|unlock|unlock-worker|launch|power>");
+                Console.Error.WriteLine("Usage: DeskHelper <status|unlock|unlock-worker|launch|close|power>");
                 return 1;
             }
             try
@@ -28,6 +28,8 @@ namespace DeskHelper
                     case "unlock-worker": return RunUnlockWorker();
                     case "lock-worker": return Win32.LockWorkStation() ? 0 : 1;
                     case "launch": return RunLaunch(args.Skip(1).ToArray());
+                    case "close": return RunClose(args.Skip(1).ToArray());
+                    case "close-worker": return RunCloseWorker(args.Skip(1).ToArray());
                     case "power": return RunPower(args.Length > 1 ? args[1] : "");
                     default:
                         Console.Error.WriteLine("Unknown command: " + args[0]);
@@ -281,7 +283,7 @@ namespace DeskHelper
             return sb.ToString();
         }
 
-        private static void SpawnInUserSession(string target, string[] rawArgs, string workingDir, bool isShellTarget)
+        private static void SpawnInUserSession(string target, string[] rawArgs, string workingDir, bool isShellTarget, int waitMs = 0, bool noWindow = false)
         {
             uint sessionId = Win32.WTSGetActiveConsoleSessionId();
             if (sessionId == 0xFFFFFFFF) throw new InvalidOperationException("No active user desktop session.");
@@ -314,9 +316,11 @@ namespace DeskHelper
                 var si = new Win32.STARTUPINFO { cb = Marshal.SizeOf(typeof(Win32.STARTUPINFO)), lpDesktop = @"winsta0\Default" };
                 Win32.PROCESS_INFORMATION pi;
                 uint flags = envBlock != IntPtr.Zero ? Win32.CREATE_UNICODE_ENVIRONMENT : 0;
+                if (noWindow) flags |= Win32.CREATE_NO_WINDOW;
                 if (!Win32.CreateProcessAsUser(userToken, null, cmdLine, IntPtr.Zero, IntPtr.Zero, false, flags, envBlock, expandedCwd, ref si, out pi))
                     throw new Win32Exception(Marshal.GetLastWin32Error(), "Failed to launch app in user session.");
 
+                if (waitMs > 0) Win32.WaitForSingleObject(pi.hProcess, (uint)waitMs);
                 Win32.CloseHandle(pi.hThread);
                 Win32.CloseHandle(pi.hProcess);
             }
@@ -325,6 +329,64 @@ namespace DeskHelper
                 if (envBlock != IntPtr.Zero) Win32.DestroyEnvironmentBlock(envBlock);
                 Win32.CloseHandle(userToken);
             }
+        }
+
+        private static int RunClose(string[] procNames)
+        {
+            if (procNames == null || procNames.Length == 0) return 0;
+            var workerArgs = new[] { "close-worker" }.Concat(procNames).ToArray();
+            SpawnInUserSession(Process.GetCurrentProcess().MainModule.FileName, workerArgs, null, false, 5000, true);
+            return 0;
+        }
+
+        private static int RunCloseWorker(string[] procNames)
+        {
+            if (procNames == null || procNames.Length == 0) return 0;
+            uint mySession = (uint)Process.GetCurrentProcess().SessionId;
+            var targetPids = new HashSet<uint>();
+            var matched = new List<Process>();
+            try
+            {
+                foreach (string raw in procNames)
+                {
+                    string name = Path.GetFileNameWithoutExtension(raw ?? "").Trim();
+                    if (string.IsNullOrEmpty(name)) continue;
+                    try
+                    {
+                        foreach (var p in Process.GetProcessesByName(name))
+                        {
+                            try
+                            {
+                                if ((uint)p.SessionId == mySession) { targetPids.Add((uint)p.Id); matched.Add(p); }
+                                else p.Dispose();
+                            }
+                            catch { try { p.Dispose(); } catch { } }
+                        }
+                    }
+                    catch { }
+                }
+                var postedPids = new HashSet<uint>();
+                if (targetPids.Count > 0)
+                {
+                    Win32.EnumWindows((hWnd, lParam) =>
+                    {
+                        uint pid;
+                        Win32.GetWindowThreadProcessId(hWnd, out pid);
+                        if (targetPids.Contains(pid) && Win32.IsWindowVisible(hWnd))
+                        {
+                            Win32.PostMessage(hWnd, Win32.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                            postedPids.Add(pid);
+                        }
+                        return true;
+                    }, IntPtr.Zero);
+                }
+                foreach (var p in matched)
+                {
+                    try { if (!postedPids.Contains((uint)p.Id)) p.CloseMainWindow(); } catch { }
+                }
+            }
+            finally { foreach (var p in matched) { try { p.Dispose(); } catch { } } }
+            return 0;
         }
 
         private static int RunLaunch(string[] args)
@@ -387,9 +449,10 @@ namespace DeskHelper
             switch (action.ToLowerInvariant())
             {
                 case "lock":
-                    SpawnInUserSession(Process.GetCurrentProcess().MainModule.FileName, new[] { "lock-worker" }, null, false);
+                    SpawnInUserSession(Process.GetCurrentProcess().MainModule.FileName, new[] { "lock-worker" }, null, false, 0, true);
                     return 0;
                 case "sleep":
+                    Thread.Sleep(300);
                     EnableShutdownPrivilege();
                     if (!Win32.SetSuspendState(false, false, false))
                         throw new Win32Exception(Marshal.GetLastWin32Error(), "SetSuspendState failed");

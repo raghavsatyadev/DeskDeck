@@ -32,10 +32,10 @@
     - "Badge stuck on 'Wi-Fi LAN only'"
     - "Blank white or black screen"
 
-# Plain-HTTP listener (default port 8420) is the only place the pre-login certificate sheet shows.
+# Plain-HTTP listener (default port 8420) serves /setup when HTTPS is active so new phones can install the CA cert.
 - id: deskdeck_pairing_mobile_https_setup_sheet
   project_id: deskdeck
-  name: "Pairing — Mobile HTTP certificate setup sheet opens and closes"
+  name: "Pairing — Mobile HTTP /setup certificate guide"
   journey: pairing
   driver: web_playwright
   tier: nightly
@@ -43,29 +43,14 @@
   component_tags: ["DeskDeck", "Network", "HttpsSetup"]
   privacy_blur: true
   steps:
-    - {action: goto, target: "http://127.0.0.1:8420/"}
-    - {action: assert_text, value: "Wi-Fi ·"}
-    - {action: assert_visible, target: "#http-setup-btn"}
-    - {action: assert_hidden, target: "#https-sheet"}
-    - {action: click, target: "#http-setup-btn"}
-    - {action: assert_visible, target: "#https-sheet"}
-    - {action: wait, value: "1.8", note: "Hold HTTPS certificate sheet visible in recording for audit"}
-    - {action: assert_text, value: "Install the certificate"}
-    - {action: assert_attr, target: "#https-download-ca-btn", value: "href=/deskdeck-ca.crt"}
-    - {action: assert_attr, target: "#https-open-domain-btn", value: "href!=#"}
-    - {action: assert_text, value: "nip.io"}
+    - {action: goto, target: "http://127.0.0.1:8420/setup"}
+    - {action: assert_text, value: "Set up DeskDeck HTTPS"}
+    - {action: assert_visible, target: "a[href='/deskdeck-ca.crt']"}
+    - {action: assert_text, value: "1. Download deskdeck-ca.crt"}
+    - {action: assert_text, value: "2. Open secure DeskDeck"}
     - {action: assert_no_horizontal_overflow}
-    - {action: click, target: "#https-close-btn"}
-    - {action: assert_hidden, target: "#https-sheet"}
-    - {action: click, target: "#http-setup-btn"}
-    - {action: assert_visible, target: "#https-sheet"}
-    - {action: press, value: "Escape"}
-    - {action: assert_hidden, target: "#https-sheet"}
-    - {action: assert_visible, target: "#login-view"}
   visual_expectations:
-    - "'Install the certificate' bottom sheet with three numbered steps and the secure address"
-    - "Sheet closes with the X button and again with Escape, leaving the login screen"
+    - "'Set up DeskDeck HTTPS' page reached from plain HTTP / with CA download and secure DeskDeck button"
   forbidden_visuals:
-    - "Sheet stuck open or backdrop left dimming the page"
-    - "Placeholder domain 'deskdeck.nip.io:8443' instead of the real address"
-    - "Horizontal scrolling or clipped sheet"
+    - "Browser untrusted-certificate error page"
+    - "Horizontal scrolling or clipped setup card"
