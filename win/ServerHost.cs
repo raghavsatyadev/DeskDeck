@@ -15,7 +15,7 @@ namespace DeskHelper
     {
         private const uint LuaToken = 0x4;
         private const int TokenOwner = 4, TokenDefaultDacl = 6, TokenIntegrityLevel = 25;
-        private const uint TokenQuery = 0x8;
+        private const uint TokenQuery = 0x8, CreateSuspended = 0x4, Synchronize = 0x100000;
         private const int MediumRid = 0x2000;
 
         [StructLayout(LayoutKind.Sequential)]
@@ -30,6 +30,30 @@ namespace DeskHelper
 
         [DllImport("advapi32.dll", SetLastError = true)]
         private static extern bool GetTokenInformation(IntPtr token, int infoClass, IntPtr info, int length, out int needed);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern IntPtr CreateJobObject(IntPtr attributes, string name);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetInformationJobObject(IntPtr job, int infoClass, IntPtr info, int length);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern uint ResumeThread(IntPtr thread);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool TerminateProcess(IntPtr process, uint code);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern uint WaitForMultipleObjects(uint count, IntPtr[] handles, bool all, uint milliseconds);
+
+        [DllImport("ntdll.dll")]
+        private static extern int NtQueryInformationProcess(IntPtr process, int infoClass, [Out] IntPtr[] info, int length, out int needed);
 
         public static int Serve(string[] args)
         {
@@ -50,15 +74,50 @@ namespace DeskHelper
                 var si = new Win32.STARTUPINFO { cb = Marshal.SizeOf(typeof(Win32.STARTUPINFO)) };
                 Win32.PROCESS_INFORMATION pi;
                 if (!Win32.CreateProcessAsUser(limited, cmd, Program.Quote(cmd) + " /d /c \"" + Program.Quote(args[0]) + "\"",
-                    IntPtr.Zero, IntPtr.Zero, false, Win32.CREATE_NO_WINDOW, IntPtr.Zero, args[1], ref si, out pi)) throw Failed("CreateProcessAsUser");
+                    IntPtr.Zero, IntPtr.Zero, false, Win32.CREATE_NO_WINDOW | CreateSuspended, IntPtr.Zero, args[1], ref si, out pi)) throw Failed("CreateProcessAsUser");
+                // Stopping the task only ends its first process (cmd.exe, our parent). When that happens this process
+                // exits too, and closing the job ends the whole server tree so nothing keeps the ports.
+                IntPtr parent = OpenParent();
+                IntPtr job = CreateKillOnCloseJob();
+                if (job == IntPtr.Zero || !AssignProcessToJobObject(job, pi.hProcess))
+                {
+                    Win32Exception error = Failed("Job object setup");
+                    TerminateProcess(pi.hProcess, 1);
+                    throw error;
+                }
+                ResumeThread(pi.hThread);
                 Win32.CloseHandle(pi.hThread);
-                Win32.WaitForSingleObject(pi.hProcess, 0xFFFFFFFF);
+                IntPtr[] waits = parent == IntPtr.Zero ? new[] { pi.hProcess } : new[] { pi.hProcess, parent };
+                WaitForMultipleObjects((uint)waits.Length, waits, false, 0xFFFFFFFF);
                 uint code;
                 Win32.GetExitCodeProcess(pi.hProcess, out code);
-                Win32.CloseHandle(pi.hProcess);
+                Win32.CloseHandle(job);
                 return (int)code;
             }
             finally { Win32.CloseHandle(limited); Win32.CloseHandle(token); }
+        }
+
+        private static IntPtr OpenParent()
+        {
+            var info = new IntPtr[6]; // PROCESS_BASIC_INFORMATION; the last field is the parent process id
+            int needed;
+            if (NtQueryInformationProcess(Process.GetCurrentProcess().Handle, 0, info, IntPtr.Size * info.Length, out needed) != 0) return IntPtr.Zero;
+            return OpenProcess(Synchronize, false, info[5].ToInt32());
+        }
+
+        private static IntPtr CreateKillOnCloseJob()
+        {
+            const int extendedLimitInfo = 9, size = 144, limitFlagsOffset = 16, killOnClose = 0x2000; // x64 layout
+            IntPtr job = CreateJobObject(IntPtr.Zero, null);
+            if (job == IntPtr.Zero) return job;
+            IntPtr info = Marshal.AllocHGlobal(size);
+            try
+            {
+                Marshal.Copy(new byte[size], 0, info, size);
+                Marshal.WriteInt32(info, limitFlagsOffset, killOnClose);
+                return SetInformationJobObject(job, extendedLimitInfo, info, size) ? job : IntPtr.Zero;
+            }
+            finally { Marshal.FreeHGlobal(info); }
         }
 
         // Used by the installer: exit code 0 when the process has no administrator rights.
