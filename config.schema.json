@@ -169,7 +169,19 @@
         "properties": {
           "target": { "type": "string", "description": "Upstream HTTP/HTTPS URL (e.g. 'http://127.0.0.1:8096')." },
           "public": { "type": "boolean", "default": false, "description": "Set true to skip DeskDeck login for this proxied host." },
-          "pwa": { "type": "object" }
+          "pwa": { "type": "object" },
+          "users": { "type": "array", "items": { "type": "string" }, "description": "DeskDeck usernames allowed to open this host. Leave out to allow every signed-in user; an empty list allows nobody." },
+          "upstreamCookie": {
+            "type": "object",
+            "description": "Signs allowed users in to the app: DeskDeck reads a value from a local JSON file and sends it to the app as a cookie. The value never reaches the browser as a cookie. Needs 'users' and is ignored when 'public' is true.",
+            "required": ["name", "file", "key"],
+            "properties": {
+              "name": { "type": "string", "description": "Cookie name the app expects." },
+              "file": { "type": "string", "description": "Absolute path of the JSON file on this PC." },
+              "key": { "type": "string", "description": "Dotted path of the value, e.g. 'network.token'." }
+            },
+            "additionalProperties": false
+          }
         },
         "additionalProperties": false
       }
