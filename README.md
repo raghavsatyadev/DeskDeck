@@ -139,6 +139,7 @@ DeskDeck prefers your Windows Wi-Fi adapter (falling back to Ethernet if no Wi-F
 - Passwords are stored salted and hashed (`scrypt`) in `auth.json` (gitignored). Sessions use signed `HttpOnly; SameSite=Strict` cookies, logout revocations persist across restarts, password changes invalidate old sessions for that user, and `/api/login` is rate-limited.
 - Configured `httpsProxies` subdomains require a DeskDeck login by default; set `"public": true` on a proxy entry only if you want it open to the LAN without signing in.
 - Add `"users": ["<name>"]` to a proxy entry to let only those DeskDeck accounts open it.
+- Proxied apps see every request coming from this PC. DeskDeck adds a `Via: 1.1 deskdeck` header so an app with "only from this PC" features can tell the difference; an app that ignores it will treat your phone as this PC.
 - If the app has its own access token, `upstreamCookie` can fill it in for those users: `{ "name": "<cookie>", "file": "<absolute path to JSON>", "key": "<path.to.value>" }`. DeskDeck reads it on the PC for each request and does not store it in the browser. Anyone who can sign in to those accounts can then use the app, so give them strong passwords.
 
 ## Configure apps and users
