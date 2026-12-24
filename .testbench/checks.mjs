@@ -6,18 +6,19 @@ import https from 'node:https';
 
 const root = new URL('../', import.meta.url);
 const file = (p) => new URL(p, root);
-const BASE = 'https://127.0.0.1:8443';
+const HTTP_BASE = process.env.DESKDECK_CHECK_URL || 'http://127.0.0.1:8420';
+let BASE = HTTP_BASE;
 const failures = [];
 const check = (ok, label) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`);
   if (!ok) failures.push(label);
 };
 
-function request(path, { method = 'GET', headers = {}, body } = {}) {
+function request(path, { method = 'GET', headers = {}, body, verify = false } = {}) {
   const url = new URL(path, BASE);
   const lib = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
-    const req = lib.request(url, { method, headers, rejectUnauthorized: false, timeout: 10000 }, (res) => {
+    const req = lib.request(url, { method, headers, rejectUnauthorized: verify, timeout: 10000 }, (res) => {
       let text = '';
       res.on('data', (c) => (text += c));
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }));
@@ -76,13 +77,20 @@ const suites = {
   },
   async pairing() {
     const { wifi } = JSON.parse((await request('/api/auth/status')).text);
-    check(wifi.isHttps === true && wifi.port === 8443, 'status reports the HTTPS listener');
-    check(/^https:\/\/deskdeck\.[\d-]+\.nip\.io:\d+$/.test(wifi.httpsUrl || ''), 'status advertises the nip.io HTTPS URL');
-    check(wifi.caCertUrl === '/deskdeck-ca.crt', 'status advertises the CA certificate');
     const ca = await request('/deskdeck-ca.crt');
-    check(ca.status === 200 && ca.headers['content-type'] === 'application/x-x509-ca-cert', 'CA certificate downloads');
-    const plain = JSON.parse((await request('http://127.0.0.1:8420/api/auth/status')).text);
-    check(plain.wifi.isHttps === false && plain.wifi.port === 8420, 'HTTP listener answers on 8420');
+    if (publicMode) {
+      check(/^https:\/\/deskdeck\.[\w.-]+$/.test(wifi.httpsUrl || ''), 'status advertises the public HTTPS URL');
+      check(wifi.caCertUrl === null && ca.status === 404, 'no CA certificate is offered');
+      const secure = await request(`${wifi.httpsUrl}/api/auth/status`, { verify: true });
+      check(JSON.parse(secure.text).wifi.isHttps === true, 'public URL answers with a trusted certificate');
+    } else {
+      check(wifi.isHttps === true && wifi.port === 8443, 'status reports the HTTPS listener');
+      check(/^https:\/\/deskdeck\.[\d-]+\.nip\.io:\d+$/.test(wifi.httpsUrl || ''), 'status advertises the nip.io HTTPS URL');
+      check(wifi.caCertUrl === '/deskdeck-ca.crt', 'status advertises the CA certificate');
+      check(ca.status === 200 && ca.headers['content-type'] === 'application/x-x509-ca-cert', 'CA certificate downloads');
+    }
+    const plain = JSON.parse((await request(`${HTTP_BASE}/api/auth/status`)).text);
+    check(plain.wifi.isHttps === false, 'HTTP listener answers on this PC');
     const page = await request('/');
     check(page.status === 200 && page.headers['x-frame-options'] === 'DENY', '/ is served with frame protection');
     for (const p of ['/setup', '/login', '/auth.json', '/..%2fauth.json']) {
@@ -94,6 +102,12 @@ const suites = {
 
 const suite = suites[process.argv[2]];
 if (!suite) throw new Error(`Usage: node .testbench/checks.mjs <${Object.keys(suites).join('|')}>`);
+// The local-CA setup is tested over its own HTTPS port; behind Caddy the loopback listener is used.
+let publicMode = false;
+if (['auth', 'pairing'].includes(process.argv[2])) {
+  publicMode = JSON.parse((await request('/api/auth/status')).text).wifi.publicHttps === true;
+  if (!publicMode) BASE = 'https://127.0.0.1:8443';
+}
 await suite();
 if (failures.length) {
   console.error(`${failures.length} check(s) failed: ${failures.join('; ')}`);
