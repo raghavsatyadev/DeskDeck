@@ -118,6 +118,14 @@ DeskDeck prefers your Windows Wi-Fi adapter (falling back to Ethernet if no Wi-F
 
 ## Upgrading an existing install
 
+- **No certificate on the phone (optional):** use your own free [DuckDNS](https://www.duckdns.org) name instead of the local CA.
+  1. Add a name on DuckDNS and set its **current ip** to your PC's Wi-Fi address, which must be reserved in your router. Don't run a DuckDNS updater: it would replace that address with your internet one.
+  2. Build Caddy with the DuckDNS plugin: `xcaddy build v2.11.9 --with github.com/caddy-dns/duckdns@v0.5.0`.
+  3. As Administrator run `.\scripts\setup-caddy.ps1 -Domain <name>.duckdns.org -CaddyExe <path>\caddy.exe` and enter the DuckDNS token when asked. It installs Caddy as a Windows service on port `443`, for Private networks only.
+  4. Set `"publicDomain": "<name>.duckdns.org"` under `"server"` in `config.json` and restart DeskDeck.
+  - DeskDeck is then at `https://deskdeck.<name>.duckdns.org` and each `httpsProxies` app at `https://<app>.<name>.duckdns.org`. The old `8420` and `8443` addresses stop working from the phone, so install the app again from the new address and add your fingerprint again.
+  - The PC is still only reachable from your own network, but the name and its local address are public in DNS.
+  - To go back, remove `publicDomain` and restart DeskDeck.
 - **Old configs and passkeys:** existing `config.json`, `auth.json`, `passkeys.json`, and `certs/` files continue to work without manual edits.
 - **Saved sessions:** after updating, existing sessions sign in once more because session cookies are now bound to each user's password hash (changing a password immediately signs out old sessions for that user).
 - **Startup task:** re-run `.\scripts\install-startup.ps1` as Administrator. It replaces the older `SYSTEM` task, repairs folder permissions, and keeps your settings, logins and certificates (`-SyncConfig` overwrites the saved `config.json`). If the new version does not start, the previous task is put back.

@@ -49,6 +49,8 @@ Use this runbook to set up DeskDeck on a **Windows PC** (server, HTTPS certs, fi
 
 ### 3. Build native Windows helper & HTTPS certificates
 
+> **Public-domain mode:** if the user has a DuckDNS name, or some app on their phone rejects custom CA certificates, follow **No certificate on the phone** in `README.md` instead. Still build the helper, but skip `setup:certs`, the `8420`/`8443` firewall rules and every CA step below. `npm run install:android` detects this mode and only opens the new address.
+
 1. Compile `win/DeskHelper.exe` (used for graceful window close, lock-screen detection, and PIN unlock):
    ```powershell
    npm run build:helper

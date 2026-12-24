@@ -39,11 +39,14 @@ $srvCrt = Join-Path $certsDir "server.crt"
 
 # 1. Detect Wi-Fi IP and running DeskDeck status
 $wifiIp = $null
+$publicUrl = $null
 try {
     $status = Invoke-RestMethod -Uri "http://127.0.0.1:$HttpPort/api/auth/status" -TimeoutSec 3
     if ($status.wifi -and $status.wifi.address) {
         $wifiIp = $status.wifi.address
     }
+    # Public-domain mode: Caddy has a publicly trusted certificate, so the phone needs no CA
+    if ($status.wifi -and $status.wifi.publicHttps) { $publicUrl = $status.wifi.httpsUrl }
 } catch {
     Write-Warning "DeskDeck does not appear to be responding on http://127.0.0.1:$HttpPort yet."
 }
@@ -60,6 +63,10 @@ if (-not $wifiIp) {
 $dashedIp = $wifiIp.Replace(".", "-")
 $httpsUrl = "https://deskdeck.$dashedIp.nip.io:$HttpsPort"
 $httpUrl = "http://$wifiIp`:$HttpPort"
+if ($publicUrl) {
+    $httpsUrl = $publicUrl
+    $HttpsPort = 443
+}
 
 # 2. Resolve active Root CA certificate (prefer live server CA so worktrees match the running server)
 $tmpDir = Join-Path $projectDir "tmp"
@@ -67,16 +74,16 @@ if (!(Test-Path $tmpDir)) { New-Item -ItemType Directory -Path $tmpDir | Out-Nul
 $liveCaPath = Join-Path $tmpDir "deskdeck-ca.crt"
 $certToPush = $null
 
-try {
+if (-not $publicUrl) { try {
     Invoke-WebRequest -Uri "http://127.0.0.1:$HttpPort/deskdeck-ca.crt" -OutFile $liveCaPath -UseBasicParsing -TimeoutSec 3
     if ((Test-Path $liveCaPath) -and ((Get-Item $liveCaPath).Length -gt 0)) {
         $certToPush = $liveCaPath
     }
 } catch {
     # Live server not running or CA not generated yet; fall back to local certs/
-}
+} }
 
-if (-not $certToPush) {
+if (-not $publicUrl -and -not $certToPush) {
     if (!(Test-Path $caCrt) -or !(Test-Path $srvCrt)) {
         Write-Host "Generating HTTPS certificates for $httpsUrl ..."
         & (Join-Path $PSScriptRoot "setup-certs.ps1") -WifiIp $wifiIp -DataDir $baseDataDir
@@ -136,8 +143,20 @@ if ($Device) {
 
 $serial = $target.Serial
 Write-Host "Target Android device : $serial ($($target.Meta))"
-Write-Host "DeskDeck HTTP URL     : $httpUrl"
+if (-not $publicUrl) { Write-Host "DeskDeck HTTP URL     : $httpUrl" }
 Write-Host "DeskDeck HTTPS URL    : $httpsUrl"
+
+if ($publicUrl) {
+    $check = & adb -s $serial shell "toybox nc -z -w 3 $(([Uri]$publicUrl).Host) 443 && echo OPEN || echo CLOSED"
+    if ("$check" -notmatch 'OPEN') {
+        Write-Warning "Phone could not reach $publicUrl. Check that the Caddy service is running, the phone is on the same Wi-Fi, and the router does not block DNS names that point to local addresses."
+    }
+    if (-not $StageOnly) {
+        & adb -s $serial shell "am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d '$publicUrl'" | Out-Null
+        Write-Host "Opened $publicUrl in Chrome on phone -> tap Menu (three dots) -> Add to Home screen -> Install. No certificate is needed."
+    }
+    exit 0
+}
 
 # 4. Verify phone -> PC Wi-Fi reachability on HTTP & HTTPS ports
 $httpCheck = & adb -s $serial shell "toybox nc -z -w 3 $wifiIp $HttpPort && echo OPEN || echo CLOSED"
