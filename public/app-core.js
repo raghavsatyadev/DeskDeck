@@ -34,8 +34,6 @@ export function createThemeController($, haptic) {
     btn.title = themeLabel(theme);
     const drawerToggle = $('drawer-theme-toggle');
     if (drawerToggle) drawerToggle.checked = theme === 'dark';
-    const drawerSub = $('drawer-theme-sub');
-    if (drawerSub) drawerSub.textContent = theme === 'dark' ? 'Dark' : 'Light';
     const meta = $('meta-theme-color');
     if (meta) meta.setAttribute('content', theme === 'dark' ? '#14131A' : '#FAF8F5');
   }

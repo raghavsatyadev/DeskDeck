@@ -125,23 +125,21 @@ export function createPowerController({
     }
     const mainRow = $('drawer-main-action-row');
     if (mainRow && prefs) {
-      const select = $('drawer-main-action');
       const usable = { unlock: canUnlock, lock: allowedPower.has('lock'), sleep: allowedPower.has('sleep') };
-      for (const option of select.options) {
-        option.hidden = !usable[option.value];
-        option.disabled = !usable[option.value];
-      }
       mainRow.hidden = Object.values(usable).filter(Boolean).length < 2;
       // Same fallback as the PC Control page when the saved action is not allowed.
-      select.value = usable[prefs.quickPowerAction]
+      const current = usable[prefs.quickPowerAction]
         ? prefs.quickPowerAction
         : usable.lock ? 'lock' : usable.sleep ? 'sleep' : 'unlock';
+      for (const radio of mainRow.querySelectorAll('input')) {
+        radio.disabled = !usable[radio.value];
+        radio.parentElement.hidden = radio.disabled;
+        radio.checked = radio.value === current;
+      }
     }
     const isDark = document.documentElement.dataset.theme !== 'light';
     const themeToggle = $('drawer-theme-toggle');
     if (themeToggle) themeToggle.checked = isDark;
-    const themeSub = $('drawer-theme-sub');
-    if (themeSub) themeSub.textContent = isDark ? 'Dark' : 'Light';
 
     const certBanner = $('cert-expiry-banner');
     if (certBanner) {
@@ -183,7 +181,7 @@ export function createPowerController({
     const enrolledHere = isThisDeviceEnrolled();
 
     if (state.webauthn.available && enrolledHere) {
-      label.textContent = 'Face / Fingerprint enabled ✓';
+      label.textContent = 'Face / Fingerprint enabled';
       btn.classList.add('power-btn-enabled');
       btn.classList.remove('power-btn-primary');
       btn.disabled = true;

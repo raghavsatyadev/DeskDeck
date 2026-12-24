@@ -114,7 +114,7 @@ export function initDiagnosticsUi({ showToast, openSheet, closeSheet }) {
 
   function currentPayload() {
     return buildIssueUrl({
-      kind: kindSelect.value,
+      kind: kindSelect.querySelector('input:checked').value,
       title: titleInput.value,
       description: descInput.value,
       env: diagState,

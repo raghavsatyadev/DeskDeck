@@ -185,10 +185,7 @@
           <p class="sheet-section-label">Appearance</p>
           <div class="power-grid">
             <label class="drawer-toggle-row">
-              <span class="drawer-toggle-meta">
-                <span>Dark theme</span>
-                <span id="drawer-theme-sub" class="drawer-toggle-sub">Dark</span>
-              </span>
+              <span>Dark theme</span>
               <input id="drawer-theme-toggle" type="checkbox" class="onb-switch" checked />
             </label>
             <label class="drawer-toggle-row">
@@ -203,14 +200,14 @@
               <span>Start on PC Control</span>
               <input id="drawer-start-toggle" type="checkbox" class="onb-switch" />
             </label>
-            <label id="drawer-main-action-row" class="drawer-toggle-row" hidden>
-              <span>Main PC Control button</span>
-              <select id="drawer-main-action" class="drawer-select">
-                <option value="unlock">Unlock</option>
-                <option value="lock">Lock</option>
-                <option value="sleep">Sleep</option>
-              </select>
-            </label>
+            <div id="drawer-main-action-row" class="drawer-toggle-row drawer-choice-row" hidden>
+              <span id="drawer-main-action-label">Main PC Control button</span>
+              <div id="drawer-main-action" class="segmented" role="radiogroup" aria-labelledby="drawer-main-action-label">
+                <label><input type="radio" name="main-action" value="unlock" /><span>Unlock</span></label>
+                <label><input type="radio" name="main-action" value="lock" /><span>Lock</span></label>
+                <label><input type="radio" name="main-action" value="sleep" /><span>Sleep</span></label>
+              </div>
+            </div>
             <button id="drawer-reorder-btn" type="button" class="power-btn power-btn-row" data-drawer="reorder">
               <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
               <span>Rearrange apps</span>
@@ -220,7 +217,7 @@
           <p class="sheet-section-label">Setup</p>
           <div class="power-grid">
             <button id="rerun-onboarding-btn" type="button" class="power-btn power-btn-row" data-drawer="onboarding">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
               <span>Open setup guide</span>
             </button>
             <button id="enroll-bio-btn" type="button" class="power-btn power-btn-row" data-power="enroll-bio">
@@ -236,10 +233,8 @@
           <p class="sheet-section-label">Diagnostics &amp; Connection</p>
           <div id="cert-expiry-banner" class="form-error" role="status" hidden></div>
           <div class="drawer-conn-card">
-            <div class="drawer-conn-meta">
-              <span class="mono-pill" id="wifi-host-pill">Wi-Fi LAN</span>
-              <span id="settings-ping-status" class="drawer-toggle-sub">Connected over Wi-Fi LAN</span>
-            </div>
+            <span class="mono-pill" id="wifi-host-pill">Wi-Fi LAN</span>
+            <span id="settings-ping-status" class="drawer-toggle-sub">Connected over Wi-Fi LAN</span>
             <button id="settings-ping-btn" type="button" class="onb-pill-btn">Ping PC</button>
           </div>
           <div class="power-grid">
@@ -249,7 +244,7 @@
             </button>
             <button id="open-diagnostics-btn" type="button" class="power-btn power-btn-row">
               <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.88 1.88M14.12 3.88 16 2M9 7.13v-1a3 3 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9M6.53 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>
-              <span>Report Bug &amp; Local Logs</span>
+              <span>Report bug &amp; local logs</span>
             </button>
           </div>
 
@@ -380,11 +375,11 @@
             <strong>Previous crash captured:</strong> <span id="diag-crash-summary"></span>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            <select id="diag-kind" class="field-input" aria-label="Report type">
-              <option value="bug">Bug Report</option>
-              <option value="crash">Crash Report</option>
-              <option value="feedback">Feedback / Feature Request</option>
-            </select>
+            <div id="diag-kind" class="segmented" role="radiogroup" aria-label="Report type">
+              <label><input type="radio" name="diag-kind" value="bug" checked /><span>Bug</span></label>
+              <label><input type="radio" name="diag-kind" value="crash" /><span>Crash</span></label>
+              <label><input type="radio" name="diag-kind" value="feedback" /><span>Feedback</span></label>
+            </div>
             <input id="diag-title" class="field-input" type="text" aria-label="Short title" placeholder="Short title" />
             <textarea id="diag-desc" class="field-input" rows="3" aria-label="Description" placeholder="What happened? Steps to reproduce..."></textarea>
             <label class="diag-check-row"><input id="diag-inc-env" type="checkbox" checked /><span>Include app &amp; OS info</span></label>

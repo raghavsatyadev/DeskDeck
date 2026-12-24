@@ -158,10 +158,11 @@
   height: 28px;
   border-radius: 999px;
   background: var(--surface-high);
+  box-shadow: inset 0 0 0 2px var(--ink-muted);
   position: relative;
   flex-shrink: 0;
   cursor: pointer;
-  transition: background-color 160ms ease;
+  transition: background-color 160ms ease, box-shadow 160ms ease;
 }
 
 .onb-switch::after {
@@ -172,12 +173,13 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--surface-lowest);
-  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  background: var(--ink-muted);
+  transform: scale(0.73);
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 160ms ease;
 }
 
-.onb-switch:checked { background: var(--primary); }
-.onb-switch:checked::after { transform: translateX(18px); }
+.onb-switch:checked { background: var(--primary); box-shadow: none; }
+.onb-switch:checked::after { background: var(--on-primary); transform: translateX(18px); }
 .onb-switch:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .onb-footer {
