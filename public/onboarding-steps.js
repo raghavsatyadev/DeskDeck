@@ -4,6 +4,7 @@ import { renderQrSvg } from '/qr-svg.js';
 export function getLanConnectUrl(wifiInfo) {
   if (!wifiInfo?.address) return '';
   const httpPort = wifiInfo.httpPort || (wifiInfo.isHttps ? 8420 : (wifiInfo.port || 8420));
+  if (wifiInfo.publicHttps && wifiInfo.httpsUrl) return wifiInfo.httpsUrl;
   if (wifiInfo.httpsUrl) return `http://${wifiInfo.address}:${httpPort}/setup`;
   const proto = wifiInfo.isHttps ? 'https' : 'http';
   return `${proto}://${wifiInfo.address}:${wifiInfo.port || 8420}`;
@@ -112,7 +113,11 @@ export function renderQrStep({ state }) {
 }
 
 function certificateRow(wifi) {
+  if (wifi.isHttps && wifi.publicHttps) return row('Secure address', 'Your connection to the PC is encrypted.', statusOk('On'));
   if (wifi.isHttps) return row('Certificate', 'This phone trusts your PC.', statusOk('Installed'));
+  if (wifi.publicHttps) {
+    return row('Secure address', 'Fingerprint sign-in and installing the app need it.', actionBtn('open-https', 'Open', { primary: true }));
+  }
   if (wifi.httpsUrl) {
     return row(
       'Certificate',

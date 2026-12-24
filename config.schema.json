@@ -32,6 +32,11 @@
           "default": true,
           "description": "Also allow requests from 127.0.0.1 / ::1 when testing locally on the PC."
         },
+        "publicDomain": {
+          "type": "string",
+          "description": "Domain whose wildcard certificate a local Caddy serves, e.g. 'my-pc.duckdns.org'. DeskDeck then answers at https://deskdeck.<publicDomain>, listens on 127.0.0.1 only and no longer uses the local CA. Needs a restart."
+        },
+        "proxyPort": { "type": "integer", "minimum": 1024, "maximum": 65535, "default": 8421, "description": "Loopback port Caddy forwards to when publicDomain is set." },
         "pollIntervalMs": {
           "type": "integer",
           "minimum": 1500,
@@ -157,7 +162,7 @@
     },
     "httpsProxies": {
       "type": "object",
-      "description": "Optional LAN HTTPS reverse proxies exposed at https://<label>.<dashed-ip>.nip.io:<httpsPort>. Protected by DeskDeck login by default.",
+      "description": "Optional LAN HTTPS reverse proxies exposed at https://<label>.<publicDomain>, or https://<label>.<dashed-ip>.nip.io:<httpsPort> without a public domain. Protected by DeskDeck login by default.",
       "additionalProperties": {
         "type": "object",
         "required": ["target"],

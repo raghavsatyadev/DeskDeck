@@ -9,8 +9,9 @@ import { createDiagnosticsManager } from './lib/diagnostics.js';
 import { getUserAccess, loadConfig, reorderApps } from './lib/config.js';
 import { readJsonBody, rejectIfCrossOriginPost, sendJson, serveStatic, streamFile } from './lib/http-utils.js';
 import { getAppIconPath } from './lib/icons.js';
-import { isClientAllowed, isHostAllowed, isLoopback, normalizeIp, readCertExpiryInfo } from './lib/network.js';
+import { isClientAllowed, isHostAllowed, isLoopback, readCertExpiryInfo } from './lib/network.js';
 import { handleHttpsProxy, matchHttpsProxy } from './lib/proxy.js';
+import { createEndpoints, DEFAULT_PROXY_PORT, isPublicHostAllowed, resolveClientIp } from './lib/public-domain.js';
 import { attachProxyUpgrade, handleHttpToHttpsRedirect, handleLoginPost, handleProxyAuthHandover, waitForWifi, watchInterfaceIpChange } from './lib/server-helpers.js';
 import { getSystemStatus, runPowerAction, unlockWindowsWithPin } from './lib/system.js';
 import { createWebAuthnManager, isValidRpId } from './lib/webauthn.js';
@@ -34,21 +35,21 @@ async function main() {
   webauthn.migrateLegacyPasskeys(auth.getDefaultUsername());
   const httpsPort = Number(process.env.DESKDECK_HTTPS_PORT || initialConfig.server.httpsPort || 8443);
   const dashedIp = wifi.address.replaceAll('.', '-');
-  const httpsDomain = 'deskdeck.' + dashedIp + '.nip.io';
-  const mainHttpsOrigin = `https://${httpsDomain}:${httpsPort}`;
+  const { publicDomain } = initialConfig.server;
+  const { httpsDomain, httpsHost, mainHttpsOrigin, originFor } = createEndpoints({ publicDomain, dashedIp, httpsPort });
 
-  let httpsActive = false;
+  let httpsActive = Boolean(publicDomain);
   let httpsRedirectReady = false;
   let certExpiry = null;
 
-  const handler = async (req, res) => {
+  const handler = async (req, res, viaCaddy = false) => {
     try {
-    const clientIp = normalizeIp(req.socket.remoteAddress);
+    const clientIp = resolveClientIp(req, viaCaddy);
     if (!isClientAllowed(clientIp, wifi, allowLocalhost)) {
       return sendJson(res, 403, { error: 'Access restricted to local Wi-Fi network.' });
     }
 
-    const isHttps = Boolean(req.socket.encrypted);
+    const isHttps = viaCaddy || Boolean(req.socket.encrypted);
     const proto = isHttps ? 'https' : 'http';
     const hostHeader = req.headers.host || 'localhost';
     let url;
@@ -62,14 +63,12 @@ async function main() {
     const expectedOrigin = url.origin;
     const configNow = loadConfig(CONFIG_PATH);
 
-    if (!isHostAllowed(url.hostname, {
-      wifiAddress: wifi.address,
-      httpsDomain,
-      dashedIp,
-      allowLocalhost,
-      isHttps,
-      httpsProxies: configNow.httpsProxies,
-    })) {
+    const hostAllowed = viaCaddy
+      ? isPublicHostAllowed(url.hostname, publicDomain, configNow.httpsProxies)
+      : isHostAllowed(url.hostname, {
+          wifiAddress: wifi.address, httpsDomain, dashedIp, allowLocalhost, isHttps, httpsProxies: configNow.httpsProxies,
+        });
+    if (!hostAllowed) {
       return sendJson(res, 421, { error: 'Host header is not allowed.' });
     }
 
@@ -80,7 +79,7 @@ async function main() {
       }
     }
 
-    if (pathname === '/deskdeck-ca.crt' && req.method === 'GET') {
+    if (!publicDomain && pathname === '/deskdeck-ca.crt' && req.method === 'GET') {
       const caPath = path.join(CERTS_DIR, 'deskdeck-ca.crt');
       if (!fs.existsSync(caPath)) {
         return sendJson(res, 404, { error: 'CA certificate not generated yet.' });
@@ -114,7 +113,7 @@ async function main() {
     }
 
     if (isHttps && pathname === '/__deskdeck_proxy_auth' && req.method === 'GET') {
-      return handleProxyAuthHandover(req, res, { url, config: configNow, auth, dashedIp, httpsPort });
+      return handleProxyAuthHandover(req, res, { url, config: configNow, auth, originFor });
     }
 
     if (pathname === '/login' && req.method === 'POST') {
@@ -142,11 +141,12 @@ async function main() {
           wifi: {
             interface: wifi.name,
             address: wifi.address,
-            port: isHttps ? httpsPort : port,
+            port: isHttps ? (publicDomain ? 443 : httpsPort) : port,
             httpPort: port,
-            httpsUrl: httpsActive ? `https://${httpsDomain}:${httpsPort}` : null,
-            httpsDomain: httpsActive ? `${httpsDomain}:${httpsPort}` : null,
-            caCertUrl: fs.existsSync(path.join(CERTS_DIR, 'deskdeck-ca.crt')) ? '/deskdeck-ca.crt' : null,
+            httpsUrl: httpsActive ? mainHttpsOrigin : null,
+            httpsDomain: httpsActive ? httpsHost : null,
+            publicHttps: Boolean(publicDomain),
+            caCertUrl: !publicDomain && fs.existsSync(path.join(CERTS_DIR, 'deskdeck-ca.crt')) ? '/deskdeck-ca.crt' : null,
             isHttps,
             ...(session && certExpiry ? {
               certExpiresAt: certExpiry.expiresAt,
@@ -318,7 +318,7 @@ async function main() {
         if (!isHttps && !isLoopback(clientIp)) {
           return sendJson(res, 403, {
             error: httpsActive
-              ? `Windows unlock requires HTTPS. Open https://${httpsDomain}:${httpsPort} first.`
+              ? `Windows unlock requires HTTPS. Open ${mainHttpsOrigin} first.`
               : 'Windows unlock requires HTTPS over the LAN. Run certificate setup first.',
           });
         }
@@ -329,7 +329,7 @@ async function main() {
 
       if (pathname === '/api/webauthn/register/options' && req.method === 'POST') {
         if (!isHttps || !isValidRpId(rpId)) {
-          return sendJson(res, 400, { error: `Open DeskDeck via https://${httpsDomain}:${httpsPort} to enroll Face/Fingerprint.` });
+          return sendJson(res, 400, { error: `Open DeskDeck via ${mainHttpsOrigin} to enroll Face/Fingerprint.` });
         }
         return sendJson(res, 200, webauthn.createRegisterOptions(rpId, session.username));
       }
@@ -399,6 +399,8 @@ async function main() {
     auth,
   };
 
+  // With a public domain only Caddy faces the LAN, so DeskDeck itself stays on this PC.
+  const bindAddress = publicDomain ? '127.0.0.1' : wifi.address;
   const wifiServer = http.createServer(handler);
   wifiServer.on('error', (err) => {
     console.error('[http]', err.message);
@@ -406,11 +408,11 @@ async function main() {
       process.exit(1);
     }
   });
-  wifiServer.listen(port, wifi.address, () => {
+  wifiServer.listen(port, bindAddress, () => {
     console.log('');
     console.log('  DeskDeck is running (LAN only)');
     console.log(`  Interface : ${wifi.name} (${wifi.cidr})`);
-    console.log(`  Phone URL : http://${wifi.address}:${port}`);
+    console.log(`  Phone URL : ${publicDomain ? mainHttpsOrigin : `http://${wifi.address}:${port}`}`);
     if (allowLocalhost && wifi.address !== '127.0.0.1') {
       console.log(`  Local URL : http://127.0.0.1:${port}`);
     }
@@ -426,7 +428,16 @@ async function main() {
     console.log('');
   });
 
-  if (allowLocalhost && wifi.address !== '127.0.0.1') {
+  if (publicDomain) {
+    const caddyPort = Number(process.env.DESKDECK_PROXY_PORT || initialConfig.server.proxyPort || DEFAULT_PROXY_PORT);
+    const caddyServer = http.createServer((req, res) => handler(req, res, true));
+    attachProxyUpgrade(caddyServer, { ...upgradeOpts, publicDomain });
+    caddyServer.on('error', (err) => {
+      console.error(`[caddy] Could not listen on 127.0.0.1:${caddyPort}: ${err.message}`);
+      process.exit(1);
+    });
+    caddyServer.listen(caddyPort, '127.0.0.1');
+  } else if (allowLocalhost && wifi.address !== '127.0.0.1') {
     const localServer = http.createServer(handler);
     localServer.listen(port, '127.0.0.1');
     localServer.on('error', (err) => {
@@ -436,7 +447,7 @@ async function main() {
 
   const certPath = path.join(CERTS_DIR, 'server.crt');
   const keyPath = path.join(CERTS_DIR, 'server.key');
-  if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
+  if (!publicDomain && fs.existsSync(certPath) && fs.existsSync(keyPath)) {
     try {
       certExpiry = readCertExpiryInfo(certPath, { httpsDomain, wifiAddress: wifi.address });
       if (!certExpiry) {

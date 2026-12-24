@@ -1,0 +1,39 @@
+# Shared HTTPS front door for apps on this PC. scripts/setup-caddy.ps1 fills in {$LAN_DOMAIN}.
+# The DuckDNS token is read from an access-restricted env file when Caddy runs.
+{
+	admin off
+	persist_config off
+	auto_https disable_redirects
+	storage file_system "{$CADDY_HOME}/data"
+	servers {
+		protocols h1 h2
+	}
+	log {
+		output file "{$CADDY_HOME}/logs/caddy.log" {
+			roll_size 5MiB
+			roll_keep 3
+		}
+	}
+}
+
+*.{$LAN_DOMAIN} {
+	tls {
+		issuer acme {
+			dir {$ACME_CA}
+			dns duckdns {env.DUCKDNS_API_TOKEN}
+			resolvers 1.1.1.1 8.8.8.8
+		}
+	}
+
+	# Other apps: one file each, for example
+	#   @jellyfin host jellyfin.{$LAN_DOMAIN}
+	#   handle @jellyfin {
+	#       reverse_proxy 127.0.0.1:8096
+	#   }
+	import "{$CADDY_HOME}/apps/*.caddy"
+
+	# DeskDeck answers for itself and its httpsProxies, and refuses every other name.
+	handle {
+		reverse_proxy 127.0.0.1:{$DESKDECK_PROXY_PORT}
+	}
+}

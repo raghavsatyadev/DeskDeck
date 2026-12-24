@@ -217,11 +217,14 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permi
       ? `HTTPS · ${state.wifiInfo.address}`
       : `Wi-Fi · ${state.wifiInfo.address}:${state.wifiInfo.port}`;
     $('login-wifi-badge').textContent = label;
-    $('wifi-host-pill').textContent = `${state.wifiInfo.address}:${state.wifiInfo.port}`;
+    $('wifi-host-pill').textContent = state.wifiInfo.publicHttps && state.wifiInfo.isHttps
+      ? state.wifiInfo.httpsDomain
+      : `${state.wifiInfo.address}:${state.wifiInfo.port}`;
   }
 
   const canBioLogin = !isAuth && isWebAuthnSupported() && state.webauthn.available && state.webauthn.hasPasskeys;
   $('bio-login-btn').hidden = !canBioLogin;
+  if (state.wifiInfo?.publicHttps) $('http-setup-btn').textContent = 'Open secure address';
   $('http-setup-btn').hidden = Boolean(isAuth || !state.wifiInfo || state.wifiInfo.isHttps || !state.wifiInfo.httpsUrl);
   power.syncSheetState();
 

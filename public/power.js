@@ -64,6 +64,7 @@ export function createPowerController({
   function openHttpsSetupSheet() {
     const httpsUrl = state.wifiInfo?.httpsUrl;
     if (!httpsUrl) return;
+    if (state.wifiInfo.publicHttps) { window.location.href = httpsUrl; return; }
     const domainLabel = state.wifiInfo?.httpsDomain || httpsUrl.replace(/^https?:\/\//, '');
     $('https-domain-pill').textContent = domainLabel;
     $('https-open-domain-btn').href = httpsUrl;
@@ -187,7 +188,9 @@ export function createPowerController({
       btn.classList.remove('power-btn-primary');
       btn.disabled = true;
     } else if (!state.webauthn.available && state.wifiInfo?.httpsUrl) {
-      label.textContent = 'Install HTTPS for Face / Fingerprint';
+      label.textContent = state.wifiInfo.publicHttps
+        ? 'Open secure address for Face / Fingerprint'
+        : 'Install HTTPS for Face / Fingerprint';
       btn.classList.remove('power-btn-enabled', 'power-btn-primary');
       btn.disabled = false;
     } else {
