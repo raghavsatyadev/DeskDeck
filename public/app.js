@@ -4,7 +4,7 @@ import { buildIconBoxHtml as renderIconBox, renderAppTiles, renderCategoryFilter
 import { initDiagnosticsUi } from '/diagnostics.js';
 import { getInitialHomeMode, renderModeBar, renderPowerHomePanel } from '/home-modes.js';
 import { createLauncherController } from '/launcher.js';
-import { installTouchSelectionGuard, showAnimatedToast, syncFilterPill, triggerOnceClass } from '/motion.js';
+import { clearTileSettling, installTouchSelectionGuard, markTileSettling, showAnimatedToast, syncFilterPill, triggerOnceClass } from '/motion.js';
 import { createOnboardingController } from '/onboarding.js';
 import { createPowerController } from '/power.js';
 import { createDeviceHelpers, loadPrefs, savePrefs } from '/prefs.js';
@@ -18,7 +18,7 @@ const state = {
   username: null,
   permissions: { unlock: false, powerActions: [] },
   apps: [],
-  busyIds: new Set(),
+  busyIds: new Set(), openingIds: new Set(), settlingIds: new Set(),
   failedIcons: new Set(),
   reordering: false,
   homeMode: 'all_apps',
@@ -100,7 +100,7 @@ function renderGrid(scrollActiveFilter = false) {
     p: state.pcReachable,
     m: state.homeMode,
     f: state.activeFilter,
-    b: [...state.busyIds].sort(),
+    b: [...state.busyIds].sort(), o: [...state.openingIds].sort(), s: [...state.settlingIds].sort(),
     i: items.map((a) => [a.id, a.name, a.category, a.icon, a.running]),
   });
   if (sig === state.lastGridSig) return;
@@ -203,7 +203,7 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permi
   }
 
   if (!isAuth) {
-    state.apps = [];
+    state.apps = []; state.openingIds.clear(); state.settlingIds.clear();
     state.hasLoadedApps = false;
     state.pcReachable = true;
     state.activeFilter = 'all';
@@ -318,26 +318,26 @@ async function triggerAppAction(appId, action) {
 
   haptic(action === 'open' ? 12 : 18);
   state.busyIds.add(appId);
+  if (action === 'open') { clearTileSettling(state, appId); state.openingIds.add(appId); }
   renderGrid();
 
   try {
     const endpoint = action === 'open' ? 'open' : 'close';
     const body = action === 'force-close' ? { force: true } : {};
-    const res = await api(`/api/apps/${encodeURIComponent(appId)}/${endpoint}`, {
-      method: 'POST',
-      body: JSON.stringify(body),
-      timeoutMs: 30000,
-    });
+    const res = await api(`/api/apps/${encodeURIComponent(appId)}/${endpoint}`, { method: 'POST', body: JSON.stringify(body), timeoutMs: 30000 });
     if (res.app) state.apps = state.apps.map((item) => (item.id === appId ? res.app : item));
-    if (action === 'open') showToast(`Opened ${app.name}`);
-    else if (res.app?.running && action !== 'force-close') showToast(`${app.name} is still open. Use Force kill to end it.`, true);
+    if (action === 'open') {
+      if (res.app?.running) { markTileSettling(state, appId, () => { if (state.authenticated) renderGrid(); }); haptic(14); showToast(`Opened ${app.name}`); }
+      else showToast(`Starting ${app.name}…`);
+    } else if (res.app?.running && action !== 'force-close') showToast(`${app.name} is still open. Use Force kill to end it.`, true);
     else if (res.app?.running) showToast(`${app.name} could not be closed`, true);
-    else showToast(`Closed ${app.name}`);
+    else { clearTileSettling(state, appId); showToast(`Closed ${app.name}`); }
   } catch (err) {
     if (err.status === 401) { setAuthenticated(false); return; }
     showToast(err.message, true);
   } finally {
     state.busyIds.delete(appId);
+    state.openingIds.delete(appId);
     renderGrid();
   }
 }

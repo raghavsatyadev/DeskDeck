@@ -1,6 +1,34 @@
 const sheetCloseTimers = new WeakMap();
 const onceClassTimers = new WeakMap();
+const tileSettleTimers = new WeakMap();
 const SELECTABLE_SELECTOR = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]), textarea, pre, code, .mono-pill, .form-error, [contenteditable="true"]';
+
+export function clearTileSettling(state, appId) {
+  if (!state) return;
+  const map = tileSettleTimers.get(state);
+  if (map?.has(appId)) {
+    clearTimeout(map.get(appId));
+    map.delete(appId);
+  }
+  state.settlingIds?.delete(appId);
+}
+
+export function markTileSettling(state, appId, onDone, durationMs = 460) {
+  if (!state) return;
+  clearTileSettling(state, appId);
+  if (prefersReducedMotion()) return;
+  let map = tileSettleTimers.get(state);
+  if (!map) {
+    map = new Map();
+    tileSettleTimers.set(state, map);
+  }
+  state.settlingIds.add(appId);
+  map.set(appId, setTimeout(() => {
+    map.delete(appId);
+    state.settlingIds.delete(appId);
+    if (onDone) onDone();
+  }, durationMs));
+}
 
 export function installTouchSelectionGuard() {
   if (typeof document === 'undefined') return;

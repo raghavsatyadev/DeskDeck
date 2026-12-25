@@ -323,6 +323,122 @@ code,
   transform: translate(-50%, 0) scale(1);
 }
 
+/* Playful Tile Launch: grows into "opening", settles as awake only after backend confirms */
+.app-grid:not(.is-reordering) .app-tile {
+  transition: transform 260ms var(--ease-expressive), background-color 220ms ease, border-radius 220ms ease, box-shadow 260ms var(--ease-expressive), color 180ms ease, opacity 160ms ease;
+}
+.app-tile .tile-icon-box {
+  transition: transform 260ms var(--ease-expressive), background-color 220ms ease, box-shadow 260ms var(--ease-expressive);
+}
+.app-grid:not(.is-reordering) .app-tile.is-opening {
+  opacity: 1;
+  pointer-events: none;
+  z-index: 3;
+  transform: scale(1.045) translateY(-3px);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border-radius: var(--radius-tile-active);
+  box-shadow: 0 12px 28px -8px color-mix(in srgb, var(--primary) 34%, transparent), 0 0 0 2px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+.app-tile.is-opening .tile-icon-box {
+  transform: scale(1.07);
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface-lowest));
+}
+.app-tile.is-opening .status-pill {
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  color: var(--on-primary-container);
+}
+.app-tile.is-opening .status-dot {
+  background: var(--primary);
+  opacity: 1;
+  animation: openingDotPulse 560ms ease-in-out infinite;
+}
+.app-tile.is-opening .tile-sub { color: var(--on-primary-container-muted); }
+.tile-btn-opening {
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  color: var(--on-primary-container);
+  cursor: wait;
+}
+.app-grid:not(.is-reordering) .app-tile.is-running.is-awake-settle {
+  z-index: 2;
+  animation: tileAwakeSettle 460ms var(--ease-spring) both;
+}
+.app-tile.is-running.is-awake-settle .status-dot {
+  animation: statusDotAwake 380ms var(--ease-expressive) both;
+}
+@keyframes openingDotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.72); opacity: 0.45; }
+}
+@keyframes tileAwakeSettle {
+  0% {
+    transform: scale(1.05) translateY(-3px);
+    box-shadow: 0 14px 30px -8px color-mix(in srgb, var(--live-dot) 38%, transparent), 0 0 0 2.5px color-mix(in srgb, var(--live-dot) 62%, transparent);
+  }
+  58% {
+    transform: scale(0.985) translateY(0);
+    box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--live-dot) 22%, transparent), 0 0 0 1px color-mix(in srgb, var(--live-dot) 28%, transparent);
+  }
+  100% { transform: scale(1) translateY(0); box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes statusDotAwake {
+  0% { transform: scale(0.5); opacity: 0.4; }
+  55% { transform: scale(1.38); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@media (max-width: 639px) {
+  .app-grid:not(.is-reordering) .app-tile.is-opening {
+    background: transparent;
+    color: var(--ink);
+    border-radius: 22px;
+    box-shadow: none;
+    transform: scale(1.03);
+  }
+  .app-tile.is-opening .tile-icon-box {
+    transform: scale(1.1);
+    background: var(--primary-container);
+    box-shadow: inset 0 0 0 2px var(--primary), 0 10px 24px color-mix(in srgb, var(--primary) 32%, transparent);
+  }
+  .app-tile.is-opening .app-logo-img { opacity: 1; }
+  .app-tile.is-opening .live-dot {
+    opacity: 0.92;
+    background: var(--primary);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--primary) 50%, transparent);
+    transform: translateX(-50%) scaleX(0.62);
+    animation: openingBarPulse 560ms ease-in-out infinite;
+  }
+  .app-tile.is-opening .tile-name { color: var(--ink); font-weight: 600; }
+  .app-grid:not(.is-reordering) .app-tile.is-running.is-awake-settle { animation: tileLauncherSettle 460ms var(--ease-spring) both; }
+  .app-tile.is-running.is-awake-settle .tile-icon-box { animation: iconBoxAwakeSettle 460ms var(--ease-spring) both; }
+  .app-tile.is-running.is-awake-settle .live-dot { animation: liveBarAwake 420ms var(--ease-expressive) both; }
+}
+@keyframes openingBarPulse {
+  0%, 100% { opacity: 0.95; transform: translateX(-50%) scaleX(0.66); }
+  50% { opacity: 0.5; transform: translateX(-50%) scaleX(0.46); }
+}
+@keyframes tileLauncherSettle {
+  0% { transform: scale(1.03); }
+  58% { transform: scale(0.985); }
+  100% { transform: scale(1); }
+}
+@keyframes iconBoxAwakeSettle {
+  0% { transform: scale(1.1); box-shadow: inset 0 0 0 2.5px var(--live-dot), 0 10px 26px color-mix(in srgb, var(--live-dot) 42%, transparent); }
+  58% { transform: scale(0.96); }
+  100% { transform: scale(1); box-shadow: inset 0 0 0 2px var(--live-dot), 0 6px 18px color-mix(in srgb, var(--live-dot) 22%, transparent); }
+}
+@keyframes liveBarAwake {
+  0% { opacity: 0.8; transform: translateX(-50%) scaleX(0.56); }
+  60% { opacity: 1; transform: translateX(-50%) scaleX(1.12); }
+  100% { opacity: 1; transform: translateX(-50%) scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-grid:not(.is-reordering) .app-tile.is-opening,
+  .app-tile.is-opening .tile-icon-box,
+  .app-grid:not(.is-reordering) .app-tile.is-running.is-awake-settle,
+  .app-tile.is-running.is-awake-settle .tile-icon-box { transform: none !important; }
+  .app-tile.is-opening .live-dot { animation: none !important; opacity: 0.9; transform: translateX(-50%) scaleX(0.62); }
+}
+
 /* Reorder Drag Ghost Lift */
 .drag-ghost {
   animation: dragLift 180ms var(--ease-spring) both;

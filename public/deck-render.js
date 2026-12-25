@@ -91,8 +91,72 @@ function attachLogoErrorHandlers(state, container) {
   }
 }
 
+function getTileView(state, app) {
+  const isBusy = state.busyIds.has(app.id);
+  const isOpening = state.openingIds?.has(app.id) || false;
+  const isSettling = !isOpening && Boolean(app.running && state.settlingIds?.has(app.id));
+  const statusLabel = isOpening ? 'Opening…' : app.running ? 'Running' : 'Idle';
+  const actionKey = isOpening ? 'opening' : app.running ? 'close' : 'open';
+  const safeId = escapeHtml(app.id);
+  const safeName = escapeHtml(app.name);
+  const actionBtn = actionKey === 'opening'
+    ? `<button type="button" class="tile-btn tile-btn-opening" data-action="open" data-id="${safeId}" disabled>Opening…</button>`
+    : actionKey === 'close'
+      ? `<button type="button" class="tile-btn tile-btn-close" data-action="close" data-id="${safeId}">Close</button>`
+      : `<button type="button" class="tile-btn tile-btn-open" data-action="open" data-id="${safeId}">Open</button>`;
+  return { isBusy, isOpening, isSettling, statusLabel, actionKey, safeId, safeName, actionBtn };
+}
+
+function patchAppTile(tile, state, app, index, totalCount) {
+  const { isBusy, isOpening, isSettling, statusLabel, actionKey, safeName, actionBtn } = getTileView(state, app);
+  if (isOpening || isSettling) {
+    tile.classList.remove('animate-in', 'slide-from-right', 'slide-from-left');
+    tile.style.animationDelay = '';
+  }
+  tile.classList.toggle('is-running', Boolean(app.running));
+  tile.classList.toggle('is-busy', isBusy && !isOpening);
+  tile.classList.toggle('is-opening', isOpening);
+  tile.classList.toggle('is-awake-settle', isSettling);
+  if (isBusy || isOpening) tile.setAttribute('aria-busy', 'true');
+  else tile.removeAttribute('aria-busy');
+
+  const mainBtn = tile.querySelector('.tile-main-btn');
+  if (mainBtn) {
+    const nextLabel = `${app.name}, ${statusLabel}`;
+    if (mainBtn.getAttribute('aria-label') !== nextLabel) mainBtn.setAttribute('aria-label', nextLabel);
+    if (state.reordering) mainBtn.setAttribute('tabindex', '-1');
+    else mainBtn.removeAttribute('tabindex');
+  }
+
+  const pill = tile.querySelector('.status-pill');
+  if (pill && pill.dataset.status !== statusLabel) {
+    pill.dataset.status = statusLabel;
+    const textNode = [...pill.childNodes].find((n) => n.nodeType === 3);
+    if (textNode) textNode.nodeValue = statusLabel;
+    else pill.append(document.createTextNode(statusLabel));
+  }
+
+  const nameEl = tile.querySelector('.tile-name');
+  if (nameEl && nameEl.textContent !== app.name) nameEl.textContent = app.name;
+  const catLabel = CATEGORY_LABELS[app.category] || app.category;
+  const subEl = tile.querySelector('.tile-sub');
+  if (subEl && subEl.textContent !== catLabel) subEl.textContent = catLabel;
+
+  const actionsEl = tile.querySelector('.tile-actions');
+  if (actionsEl && actionsEl.dataset.actionKey !== actionKey) {
+    actionsEl.dataset.actionKey = actionKey;
+    actionsEl.innerHTML = actionBtn;
+  }
+
+  const upBtn = tile.querySelector('.reorder-move-btn[data-move="up"]');
+  const downBtn = tile.querySelector('.reorder-move-btn[data-move="down"]');
+  if (upBtn) upBtn.disabled = index === 0;
+  if (downBtn) downBtn.disabled = index === totalCount - 1;
+}
+
 export function renderAppTiles($, state, items) {
   const grid = $('app-grid');
+  const wasReordering = grid.classList.contains('is-reordering');
   grid.classList.toggle('is-reordering', state.reordering);
   grid.classList.toggle('is-stale', state.pcReachable === false);
   const empty = $('empty-state');
@@ -135,22 +199,29 @@ export function renderAppTiles($, state, items) {
   state.hasRenderedOnce = true;
 
   const totalCount = items.length;
+  // Patch existing tiles in place so CSS transitions run smoothly from idle -> opening -> awake.
+  if (!animName && wasReordering === state.reordering) {
+    const existingTiles = [...grid.querySelectorAll(':scope > article.app-tile')];
+    const sameOrder = existingTiles.length === totalCount
+      && existingTiles.every((el, idx) => el.dataset.appId === items[idx].id);
+    if (sameOrder) {
+      for (let i = 0; i < totalCount; i++) patchAppTile(existingTiles[i], state, items[i], i, totalCount);
+      return;
+    }
+  }
+
   grid.innerHTML = items
     .map((app, index) => {
-      const isBusy = state.busyIds.has(app.id);
+      const { isBusy, isOpening, isSettling, statusLabel, actionKey, safeId, safeName, actionBtn } = getTileView(state, app);
       const runClass = app.running ? ' is-running' : '';
-      const busyClass = isBusy ? ' is-busy' : '';
+      const busyClass = isBusy && !isOpening ? ' is-busy' : '';
+      const openingClass = isOpening ? ' is-opening' : '';
+      const settleClass = isSettling ? ' is-awake-settle' : '';
       const animClass = animName ? ` ${animName}` : '';
       const delayMs = Math.min(index * 24, 144);
       const animStyle = animName ? ` style="animation-delay:${delayMs}ms"` : '';
-      const statusLabel = app.running ? 'Running' : 'Idle';
+      const ariaBusy = isBusy || isOpening ? ' aria-busy="true"' : '';
       const catLabel = CATEGORY_LABELS[app.category] || app.category;
-      const safeId = escapeHtml(app.id);
-      const safeName = escapeHtml(app.name);
-
-      const actionBtn = app.running
-        ? `<button type="button" class="tile-btn tile-btn-close" data-action="close" data-id="${safeId}">Close</button>`
-        : `<button type="button" class="tile-btn tile-btn-open" data-action="open" data-id="${safeId}">Open</button>`;
 
       const moveBtns = state.reordering
         ? `<div class="reorder-move-row">
@@ -160,11 +231,11 @@ export function renderAppTiles($, state, items) {
         : '';
 
       return `
-        <article class="app-tile${runClass}${busyClass}${animClass}"${animStyle} data-app-id="${safeId}">
+        <article class="app-tile${runClass}${busyClass}${openingClass}${settleClass}${animClass}"${animStyle}${ariaBusy} data-app-id="${safeId}">
           <button type="button" class="tile-main-btn" data-tile-open="${safeId}" aria-label="${safeName}, ${statusLabel}"${state.reordering ? ' tabindex="-1"' : ''}>
             <div class="tile-head">
               ${buildIconBoxHtml(state, app, false)}
-              <span class="status-pill"><span class="status-dot"></span>${statusLabel}</span>
+              <span class="status-pill" data-status="${statusLabel}"><span class="status-dot"></span>${statusLabel}</span>
             </div>
             <div class="tile-meta">
               <h2 class="tile-name">${safeName}</h2>
@@ -172,7 +243,7 @@ export function renderAppTiles($, state, items) {
             </div>
           </button>
           ${state.reordering ? moveBtns : `<button type="button" class="tile-more-btn" data-tile-menu="${safeId}" aria-label="More actions for ${safeName}">Actions</button>`}
-          <div class="tile-actions">${actionBtn}</div>
+          <div class="tile-actions" data-action-key="${actionKey}">${actionBtn}</div>
         </article>
       `;
     })
