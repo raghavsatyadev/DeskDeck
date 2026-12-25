@@ -124,7 +124,7 @@ async function main() {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         return sendJson(res, 405, { error: 'Method not allowed' });
       }
-      return serveStatic(PUBLIC_DIR, req, res, pathname);
+      return serveStatic(PUBLIC_DIR, req, res, pathname, { extraFormActions: Object.keys(configNow.httpsProxies || {}).map(originFor) });
     }
 
     try {

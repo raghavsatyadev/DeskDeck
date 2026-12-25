@@ -1,8 +1,10 @@
 // DeskDeck shell-only service worker: caches static UI assets and an offline page.
 // Never caches /api/*, /login, or /deskdeck-ca.crt.
-const CACHE_NAME = 'deskdeck-shell-v1';
+const CACHE_NAME = 'deskdeck-shell-v2';
 const SHELL_ASSETS = [
   '/offline.html',
+  '/offline.js',
+  '/theme-init.js',
   '/manifest.json',
   '/icon-192.png',
   '/tokens.css',
