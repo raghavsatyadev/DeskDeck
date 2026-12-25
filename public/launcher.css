@@ -78,6 +78,7 @@
 
 .app-grid.is-reordering .reorder-move-row {
   display: flex;
+  margin-top: auto;
 }
 
 .reorder-move-btn {
@@ -333,7 +334,7 @@
     gap: 24px var(--tile-gap);
     padding: 4px 0;
     justify-items: center;
-    align-items: start;
+    align-items: stretch;
   }
 
   .app-grid.is-reordering .app-tile {
@@ -370,5 +371,6 @@
   .app-grid.is-reordering .tile-name {
     font-size: 0.76rem;
     line-height: 1.18;
+    min-height: 2.36em;
   }
 }
