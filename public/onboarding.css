@@ -91,7 +91,10 @@
 
 /* Illustration */
 .onb-stage {
-  background: var(--surface-low);
+  background:
+    radial-gradient(75% 130% at 8% 0%, var(--stage-peri-1), var(--stage-peri-2) 45%, transparent),
+    radial-gradient(75% 130% at 94% 100%, var(--stage-ocean-1), var(--stage-ocean-2) 45%, transparent),
+    var(--surface-low);
   border-radius: 26px;
   padding: 8px 14px;
 }

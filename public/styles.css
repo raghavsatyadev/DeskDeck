@@ -12,14 +12,17 @@ body {
   margin: 0;
   min-height: 100dvh;
   background:
-    radial-gradient(640px 280px at 14% -4%, var(--sheen-a), transparent 70%),
-    radial-gradient(520px 260px at 88% 0%, var(--sheen-b), transparent 68%),
+    radial-gradient(680px var(--wash-h, 240px) at 14% -40px, var(--wash-peri-1), var(--wash-peri-2) 38%, var(--wash-peri-3) 68%, transparent),
+    radial-gradient(560px var(--wash-h, 220px) at 90% -40px, var(--wash-ocean-1), var(--wash-ocean-2) 38%, var(--wash-ocean-3) 68%, transparent),
     var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
   font-variation-settings: 'opsz' 16, 'wdth' 100, 'ROND' 15, 'GRAD' var(--grad);
   line-height: 1.4;
 }
+
+/* The setup guide has body copy near the top: end the wash above it. */
+body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
 
 .app-shell {
   max-width: 960px;
