@@ -147,6 +147,7 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
 
 .btn-primary:hover { background: var(--primary-hover); }
 .btn-primary:active { transform: scale(0.97); border-radius: 18px; }
+.btn-primary[aria-busy] { opacity: 0.6; }
 .btn-primary:disabled { opacity: 0.6; cursor: wait; }
 .btn-full { width: 100%; }
 

@@ -31,6 +31,7 @@
   touch-action: manipulation;
 }
 
+.btn-pill-sm[aria-busy] { opacity: 0.6; }
 .btn-pill-sm:active { transform: scale(0.96); }
 
 /* Modal Bottom Sheet */

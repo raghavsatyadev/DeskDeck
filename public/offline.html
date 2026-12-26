@@ -10,15 +10,16 @@
     main { width: 100%; max-width: 390px; background: #1c1a24; border-radius: 28px; padding: 26px 22px; text-align: center; box-sizing: border-box; }
     h1 { margin: 0 0 10px; font-size: 1.5rem; }
     p { margin: 0 0 20px; color: #b0a8be; line-height: 1.45; font-size: 0.95rem; }
+    button[aria-busy] { opacity: 0.6; }
     button { width: 100%; min-height: 52px; border: none; border-radius: 999px; background: #cbb6ff; color: #291361; font: inherit; font-weight: 650; font-size: 1rem; cursor: pointer; }
   </style>
 </head>
 <body>
   <main role="alert">
     <h1>PC not reachable</h1>
-    <p>Your PC may be asleep or on a different Wi-Fi network. Wake your PC and tap Retry.</p>
+    <p id="retry-status" aria-live="polite">Your PC may be asleep or on a different Wi-Fi network. Wake your PC and tap Retry.</p>
     <button id="retry-btn" type="button">Retry</button>
   </main>
-  <script src="/offline.js"></script>
+  <script type="module" src="/offline.js"></script>
 </body>
 </html>

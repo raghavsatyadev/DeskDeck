@@ -7,6 +7,7 @@ import { createLauncherController } from '/launcher.js';
 import { clearAllTileTimers, clearTileOpening, clearTileSettling, holdTileOpening, installTouchSelectionGuard, markTileSettling, settleOpenedApps, showAnimatedToast, syncFilterPill, triggerOnceClass } from '/motion.js';
 import { createOnboardingController } from '/onboarding.js';
 import { createPowerController } from '/power.js';
+import { bindReconnect, createLatestRequest } from '/reconnect.js';
 import { createDeviceHelpers, loadPrefs, savePrefs } from '/prefs.js';
 import { isWebAuthnSupported, loginWithPasskey } from '/webauthn.js';
 
@@ -28,7 +29,6 @@ const state = {
   pollIntervalMs: 4000,
   pollTimer: null,
   pollFailCount: 0,
-  refreshInFlight: false,
   bootstrapTimer: null,
   bootstrapFailCount: 0,
   hasLoadedApps: false,
@@ -263,11 +263,15 @@ function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permi
   }
 }
 
-async function refreshApps() {
-  if (state.reordering || state.refreshInFlight) return;
-  state.refreshInFlight = true;
-  try {
-    const data = await api('/api/apps', { timeoutMs: 8000 });
+const appsRequest = createLatestRequest(api);
+const statusRequest = createLatestRequest(api);
+
+// fresh: drop a request stuck on a dead connection and ask again now.
+async function refreshApps({ fresh = false } = {}) {
+  if (state.reordering || (appsRequest.busy && !fresh)) return;
+  const { data, error: err, stale } = await appsRequest.run('/api/apps', fresh ? 5000 : 8000);
+  if (stale) return;
+  if (!err) {
     if (state.reordering || !state.authenticated) return;
     state.apps = data.apps || [];
     settleOpenedApps(state, state.apps, () => { if (state.authenticated) renderGrid(); });
@@ -285,15 +289,13 @@ async function refreshApps() {
     if (shouldShowLock && wasHidden) triggerOnceClass(banner, 'banner-enter', 300);
     power.syncSheetState();
     renderGrid();
-  } catch (err) {
+  } else {
     if (err.status === 401) { setAuthenticated(false); return; }
     state.pcReachable = false;
     state.pollFailCount = Math.min(state.pollFailCount + 1, 4);
     $('offline-banner').hidden = false;
     power.syncSheetState();
     renderGrid();
-  } finally {
-    state.refreshInFlight = false;
   }
 }
 
@@ -427,19 +429,7 @@ function bindEvents() {
 
   window.addEventListener('pageshow', () => { $('login-submit').disabled = false; });
 
-  $('unreachable-retry-btn')?.addEventListener('click', () => { haptic(10); bootstrapStatus(true); });
-  $('offline-retry-btn')?.addEventListener('click', () => { haptic(10); refreshApps().then(schedulePoll); });
-
-  window.addEventListener('online', () => {
-    if (!$('unreachable-view').hidden) bootstrapStatus(true);
-    else if (state.authenticated && !state.reordering) refreshApps().then(schedulePoll);
-  });
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
-    if (!$('unreachable-view').hidden) bootstrapStatus(true);
-    else if (state.authenticated && !state.reordering) refreshApps().then(schedulePoll);
-  });
+  bindReconnect({ $, state, haptic, refreshApps, schedulePoll, bootstrapStatus });
 }
 
 function showQueryErrorIfAny() {
@@ -467,12 +457,14 @@ function showQueryErrorIfAny() {
 async function bootstrapStatus(manual = false) {
   clearTimeout(state.bootstrapTimer);
   const retryBtn = $('unreachable-retry-btn');
-  if (retryBtn) retryBtn.disabled = true;
-  try {
-    const status = await api('/api/auth/status', { timeoutMs: 8000 });
+  if (retryBtn) { retryBtn.setAttribute('aria-busy', 'true'); retryBtn.textContent = 'Trying…'; }
+  const { data: status, error: err, stale } = await statusRequest.run('/api/auth/status', manual ? 5000 : 8000);
+  if (stale) return;
+  if (retryBtn) { retryBtn.removeAttribute('aria-busy'); retryBtn.textContent = 'Retry now'; }
+  if (!err) {
     state.bootstrapFailCount = 0;
     setAuthenticated(Boolean(status.authenticated), status.wifi, status.webauthn, status.username, status.permissions);
-  } catch (err) {
+  } else {
     state.bootstrapFailCount = Math.min(state.bootstrapFailCount + 1, 4);
     $('unreachable-view').hidden = false;
     const detail = $('unreachable-detail');
@@ -481,8 +473,6 @@ async function bootstrapStatus(manual = false) {
       : 'Check that your PC is awake and this phone is on the same Wi-Fi. Retrying automatically…';
     const delay = Math.min(3000 * (2 ** (state.bootstrapFailCount - 1)), 20000);
     state.bootstrapTimer = setTimeout(() => bootstrapStatus(false), delay);
-  } finally {
-    if (retryBtn) retryBtn.disabled = false;
   }
 }
 

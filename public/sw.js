@@ -1,9 +1,12 @@
 // DeskDeck shell-only service worker: caches static UI assets and an offline page.
 // Never caches /api/*, /login, or /deskdeck-ca.crt.
-const CACHE_NAME = 'deskdeck-shell-v2';
+const CACHE_NAME = 'deskdeck-shell-v3';
+// A sleeping PC drops packets silently, so a page load would hang without this.
+const NAVIGATE_TIMEOUT_MS = 8000;
 const SHELL_ASSETS = [
   '/offline.html',
   '/offline.js',
+  '/reconnect.js',
   '/theme-init.js',
   '/manifest.json',
   '/icon-192.png',
@@ -31,6 +34,16 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+async function fetchPage(req) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), NAVIGATE_TIMEOUT_MS);
+  try {
+    return await fetch(req, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -42,7 +55,7 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).catch(() => caches.match('/offline.html'))
+      fetchPage(req).catch(() => caches.match('/offline.html'))
     );
     return;
   }
