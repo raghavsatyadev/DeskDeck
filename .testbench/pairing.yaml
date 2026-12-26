@@ -26,10 +26,10 @@
     - {action: goto, target: "/"}
     - {action: assert_visible, target: "#login-wifi-badge"}
   visual_expectations:
-    - "JSON status response, then the login screen with a connection pill"
+    - "Ends on the login screen with a connection pill (the plain text status page before it is blurred and is checked by the text steps)"
   forbidden_visuals:
     - "Certificate warning page"
-    - "Blank white or black screen"
+    - "Blank screen at the end"
 
 - id: deskdeck_pairing_mobile_https_setup_sheet
   project_id: deskdeck
