@@ -156,7 +156,8 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-bottom: 18px;
 }
 
@@ -164,12 +165,18 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+}
+
+.top-mark {
+  flex-shrink: 0;
 }
 
 .top-wordmark {
   font-size: 1.08rem;
   font-weight: 650;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
   font-variation-settings: 'opsz' 24, 'wdth' 104, 'ROND' 55, 'GRAD' var(--grad);
 }
 
@@ -177,11 +184,14 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .icon-btn {
   width: 48px;
   height: 48px;
+  flex-shrink: 0;
   border-radius: 16px;
   border: none;
   background: var(--surface-low);
