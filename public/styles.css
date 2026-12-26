@@ -56,6 +56,7 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
 .login-stack {
   width: 100%;
   max-width: 390px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 22px;
@@ -77,15 +78,24 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
   line-height: 1.1;
   letter-spacing: -0.025em;
   font-weight: 680;
+  overflow-wrap: anywhere;
   font-variation-settings: 'opsz' 72, 'wdth' 106, 'ROND' 65, 'GRAD' var(--grad);
 }
 
-.login-sub { margin: 0; }
+.login-sub { margin: 0; max-width: 100%; }
+
+.login-sub .mono-pill {
+  max-width: 100%;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
 
 .login-card {
   background: var(--surface-low);
   border-radius: 30px;
   padding: 24px 22px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -95,6 +105,7 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .field-label {
@@ -105,6 +116,8 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
 }
 
 .field input {
+  width: 100%;
+  min-width: 0;
   min-height: 50px;
   border-radius: 16px;
   border: none;
@@ -134,7 +147,7 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
   min-height: 52px;
   padding: 12px 20px;
   border: none;
-  border-radius: var(--radius-pill);
+  border-radius: 28px;
   background: var(--primary);
   color: var(--on-primary);
   font-family: var(--font-sans);
@@ -315,6 +328,9 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
   top: 8px;
   left: 8px;
   z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 10px 14px;
   border-radius: 12px;
   background: var(--primary);
@@ -339,7 +355,7 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
   }
 }
 
-.input-wrap { position: relative; display: flex; align-items: center; }
+.input-wrap { position: relative; display: flex; align-items: center; min-width: 0; }
 .input-wrap input { width: 100%; padding-right: 54px; }
 .pass-eye-btn {
   position: absolute; right: 2px; width: 48px; height: 48px;

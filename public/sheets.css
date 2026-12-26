@@ -78,6 +78,8 @@
   font-size: 1.2rem;
   font-weight: 660;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .sheet-section-label {
@@ -163,12 +165,23 @@
   padding: 10px 16px;
 }
 
+@container sheet (max-width: 18rem) {
+  .sheet-actions {
+    flex-direction: column;
+  }
+
+  .sheet-actions > button {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
+
 .btn-tonal {
   min-height: 48px;
-  padding: 0 20px;
+  padding: 10px 20px;
   flex-shrink: 0;
   border: none;
-  border-radius: var(--radius-pill);
+  border-radius: 28px;
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -185,10 +198,10 @@
 
 .btn-danger {
   min-height: 48px;
-  padding: 0 20px;
+  padding: 10px 20px;
   flex-shrink: 0;
   border: none;
-  border-radius: var(--radius-pill);
+  border-radius: 28px;
   background: var(--danger-solid);
   color: var(--on-danger-solid);
   font-family: var(--font-sans);
@@ -245,9 +258,9 @@
 
 .https-copy-pill {
   min-height: 48px;
-  padding: 8px 14px;
+  padding: 10px 14px;
   border: none;
-  border-radius: var(--radius-pill);
+  border-radius: 28px;
   background: var(--surface-low);
   color: var(--ink);
   font-family: var(--font-sans);

@@ -201,6 +201,18 @@
 .app-sheet-sub {
   font-size: 0.82rem;
   color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+@container sheet (max-width: 18rem) {
+  .app-sheet-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .app-sheet-meta {
+    flex: 1 1 100%;
+  }
 }
 
 /* Minimal Phone Launcher Mode (< 640px) */

@@ -116,6 +116,7 @@
 
 /* Cards, Chips & Toggles */
 .onb-card {
+  container: onb-card / inline-size;
   background: var(--surface-low);
   border-radius: 24px;
   padding: 16px;
@@ -135,6 +136,25 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.onb-check-row > div,
+.onb-toggle-row > div {
+  min-width: 0;
+}
+
+@container onb-card (max-width: 18rem) {
+  .onb-check-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .onb-status-ok {
+    white-space: normal;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
 }
 
 .onb-toggle-row { cursor: pointer; }
@@ -194,7 +214,7 @@
   padding-top: 4px;
 }
 
-.onb-next-btn { min-width: min(168px, 100%); padding: 0 24px; }
+.onb-next-btn { min-width: min(168px, 100%); padding: 10px 24px; }
 
 /* Desktop LAN QR Card */
 .onb-qr-card {
