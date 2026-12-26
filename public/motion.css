@@ -229,9 +229,9 @@ code,
   opacity: 1;
 }
 
+/* The fading backdrop still takes taps, so a double tap can't reach an app tile behind it. */
 .sheet-backdrop.is-closing {
   opacity: 0;
-  pointer-events: none;
   transition: opacity 165ms ease;
 }
 
@@ -255,6 +255,7 @@ code,
 }
 
 .sheet-backdrop.is-closing .sheet-card {
+  pointer-events: none;
   opacity: 0;
   transform: translateY(20px) scale(0.97);
   transition:

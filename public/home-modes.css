@@ -6,7 +6,9 @@
   gap: 4px;
   padding: 4px;
   margin-bottom: 16px;
-  border-radius: 999px;
+  max-width: 100%;
+  flex-wrap: wrap;
+  border-radius: 26px;
   background: var(--surface-low);
 }
 

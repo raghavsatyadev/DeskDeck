@@ -127,6 +127,7 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
   color: var(--on-danger-container);
   font-size: 0.88rem;
   font-weight: 560;
+  overflow-wrap: anywhere;
 }
 
 .btn-primary {
@@ -291,6 +292,7 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 150px; }
   font-weight: 560;
   line-height: 1.38;
   text-align: center;
+  overflow-wrap: anywhere;
   z-index: 80;
   pointer-events: none;
 }

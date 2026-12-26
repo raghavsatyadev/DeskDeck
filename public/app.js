@@ -122,11 +122,13 @@ const power = createPowerController({
   onReorder: () => {
     state.homeMode = 'all_apps';
     launcher.enterReorderMode();
+    $('reorder-cancel-btn').focus();
   },
   onRerunOnboarding: () => onboarding.open(true),
   onSignedOut: () => {
     state.autoBioAttempted = true;
     setAuthenticated(false);
+    $('username').focus();
   },
 });
 

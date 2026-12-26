@@ -1,5 +1,7 @@
 import { closeAnimatedSheet, openAnimatedSheet, triggerOnceClass } from '/motion.js';
-import { CONFIRM_COPY, copyPlainText, detectCaHintHtml } from '/power-helpers.js';
+import {
+  CONFIRM_COPY, copyPlainText, detectCaHintHtml, setBackgroundInert, wrapSheetTab,
+} from '/power-helpers.js';
 import { registerPasskey } from '/webauthn.js';
 
 const LOCAL_PASSKEY_KEY = 'deskdeck_passkey_id';
@@ -15,15 +17,6 @@ export function createPowerController({
 
   const SHEET_IDS = ['power-sheet', 'confirm-sheet', 'pin-sheet', 'https-sheet', 'diagnostics-sheet'];
 
-  function setDeckInert(isInert) {
-    const deck = $('deck-view');
-    if (deck) deck.inert = isInert;
-    const login = $('login-view');
-    if (login) login.inert = isInert;
-    const guide = $('onboarding-view');
-    if (guide) guide.inert = isInert;
-  }
-
   function closeAllSheets() {
     clearTimeout(stepCooldownTimer);
     $('confirm-ok-btn').disabled = false;
@@ -31,19 +24,10 @@ export function createPowerController({
     confirmStep = 1;
     const opener = lastOpener;
     lastOpener = null;
-    const openEls = SHEET_IDS.map((id) => $(id)).filter((el) => el && !el.hidden);
-    const finish = () => {
-      setDeckInert(false);
-      if (opener && typeof opener.focus === 'function') opener.focus();
-    };
-    if (openEls.length === 0) { finish(); return; }
-    let remaining = openEls.length;
-    for (const el of openEls) {
-      closeAnimatedSheet(el, () => {
-        remaining -= 1;
-        if (remaining === 0) finish();
-      });
-    }
+    // Inert and focus change now, not after the exit animation, so a caller can move focus straight away.
+    setBackgroundInert(false);
+    if (opener?.isConnected && opener.getClientRects().length > 0) opener.focus();
+    for (const id of SHEET_IDS) closeAnimatedSheet($(id));
   }
 
   function openSheet(sheetId, focusElId) {
@@ -57,7 +41,7 @@ export function createPowerController({
         }
       }
     }
-    setDeckInert(true);
+    setBackgroundInert(true);
     openAnimatedSheet($(sheetId), () => $(focusElId)?.focus());
   }
 
@@ -444,7 +428,15 @@ export function createPowerController({
       }
     });
 
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllSheets(); });
+    document.addEventListener('keydown', wrapSheetTab);
+    // Bound before the launcher's Escape handler, so Escape on a sheet never also ends reorder mode.
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!SHEET_IDS.some((id) => !$(id).hidden && !$(id).classList.contains('is-closing'))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeAllSheets();
+    });
   }
 
   return { bind, syncSheetState, openSheet, closeAllSheets, openHttpsSetupSheet, triggerPowerAction };

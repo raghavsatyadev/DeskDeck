@@ -1,4 +1,5 @@
 import { closeAnimatedSheet, flipReorderGrid, openAnimatedSheet, triggerOnceClass } from '/motion.js';
+import { setBackgroundInert } from '/power-helpers.js';
 
 export function createLauncherController({
   $, state, api, haptic, showToast, renderGrid, triggerAppAction, buildIconBoxHtml,
@@ -17,12 +18,13 @@ export function createLauncherController({
   }
 
   function closeAppSheet() {
+    // A second tap during the exit would replace the pending close and lose its focus restore.
+    if ($('app-action-sheet').classList.contains('is-closing')) return;
     activeSheetAppId = null;
     const restoreEl = lastFocusedTile;
     lastFocusedTile = null;
     closeAnimatedSheet($('app-action-sheet'), () => {
-      const deck = $('deck-view');
-      if (deck) deck.inert = false;
+      setBackgroundInert(false);
       if (restoreEl && typeof restoreEl.focus === 'function' && document.contains(restoreEl)) {
         restoreEl.focus();
       }
@@ -44,8 +46,7 @@ export function createLauncherController({
     $('app-sheet-status').textContent = app.running ? 'Running on PC' : 'Idle';
     $('app-sheet-kill-btn').hidden = !app.running;
     $('app-sheet-force-btn').hidden = !app.running;
-    const deck = $('deck-view');
-    if (deck) deck.inert = true;
+    setBackgroundInert(true);
     openAnimatedSheet(sheet, () => $('app-sheet-close-btn')?.focus());
   }
 
@@ -338,7 +339,8 @@ export function createLauncherController({
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (!$('app-action-sheet').hidden) closeAppSheet();
+        const appSheet = $('app-action-sheet');
+        if (!appSheet.hidden && !appSheet.classList.contains('is-closing')) closeAppSheet();
         else if (state.reordering) exitReorderMode(true);
       }
     });

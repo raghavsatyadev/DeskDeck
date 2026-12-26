@@ -37,6 +37,29 @@ export const CONFIRM_COPY = {
   },
 };
 
+// Everything behind an open sheet: the views, plus the skip link that sits outside them.
+export function setBackgroundInert(isInert) {
+  for (const el of document.querySelectorAll('.skip-link, #unreachable-view, #login-view, #onboarding-view, #deck-view')) {
+    el.inert = isInert;
+  }
+}
+
+/** Keeps Tab and Shift+Tab inside the open sheet. */
+export function wrapSheetTab(e) {
+  if (e.key !== 'Tab') return;
+  const card = document.querySelector('.sheet-backdrop:not([hidden]):not(.is-closing) .sheet-card');
+  if (!card) return;
+  const items = [...card.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
+    .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0);
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (document.activeElement === (e.shiftKey ? first : last) || !card.contains(document.activeElement)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
+}
+
 export function copyPlainText(text) {
   if (navigator.clipboard && window.isSecureContext) {
     return navigator.clipboard.writeText(text);
