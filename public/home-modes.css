@@ -95,23 +95,30 @@
 /* Inline choice buttons instead of a native dropdown, which ignores the app theme on Android. */
 .segmented {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
   border-radius: 18px;
   background: var(--surface-low);
 }
-.segmented > label { position: relative; flex: 1 1 0; min-width: 0; cursor: pointer; }
+.segmented > label {
+  position: relative;
+  flex: 1 1 min(100%, max(calc((100% - 9px) / 3), 5.2rem));
+  min-width: 0;
+  cursor: pointer;
+}
 .segmented > label[hidden] { display: none; }
 .segmented input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .segmented span {
   display: grid;
   place-items: center;
   min-height: 48px;
-  padding: 0 8px;
+  padding: 8px;
   border-radius: 14px;
   color: var(--ink-muted);
   font-size: 0.88rem;
   font-weight: 620;
+  overflow-wrap: anywhere;
   transition: background-color 140ms ease, color 140ms ease;
 }
 .segmented input:checked + span { background: var(--primary-container); color: var(--on-primary-container); }
@@ -136,4 +143,8 @@
   border-radius: 14px;
   overflow-wrap: anywhere;
 }
-.drawer-conn-card > .onb-pill-btn { padding: 0 18px; background: var(--surface-high); }
+.drawer-conn-card > .onb-pill-btn { padding: 8px 18px; background: var(--surface-high); }
+@container sheet (max-width: 18rem) {
+  .drawer-conn-card { grid-template-columns: minmax(0, 1fr); }
+  .drawer-conn-card > .onb-pill-btn { justify-self: start; }
+}
