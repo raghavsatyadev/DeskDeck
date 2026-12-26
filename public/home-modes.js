@@ -1,3 +1,5 @@
+const lastMarkup = new WeakMap();
+
 function esc(str) {
   return String(str || '')
     .replaceAll('&', '&amp;')
@@ -29,13 +31,20 @@ export function renderModeBar(bar, { homeMode, permissions, reordering }) {
     { id: 'pc_control', label: 'PC Control' },
   ];
 
-  bar.hidden = false;
-  bar.innerHTML = tabs
-    .map((tab) => {
-      const active = homeMode === tab.id;
-      return `<button type="button" class="mode-pill${active ? ' is-active' : ''}" data-home-mode="${tab.id}" aria-pressed="${active}">${esc(tab.label)}</button>`;
-    })
+  const tabsMarkup = tabs
+    .map((tab) => `<button type="button" class="mode-pill" data-home-mode="${tab.id}" aria-pressed="false">${esc(tab.label)}</button>`)
     .join('');
+
+  bar.hidden = false;
+  if (lastMarkup.get(bar) !== tabsMarkup) {
+    bar.innerHTML = tabsMarkup;
+    lastMarkup.set(bar, tabsMarkup);
+  }
+  for (const btn of bar.querySelectorAll('.mode-pill')) {
+    const active = btn.dataset.homeMode === homeMode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
 }
 
 export function renderPowerHomePanel(panel, { homeMode, state, prefs, reordering }) {
@@ -79,7 +88,7 @@ export function renderPowerHomePanel(panel, { homeMode, state, prefs, reordering
     allowed.has('shutdown') && primaryAction?.id !== 'shutdown' ? { id: 'shutdown', label: 'Shut down', danger: true } : null,
   ].filter(Boolean);
 
-  panel.innerHTML = `
+  const html = `
     ${primaryAction ? `
       <div class="power-hero-card">
         <div class="power-hero-meta">
@@ -99,6 +108,10 @@ export function renderPowerHomePanel(panel, { homeMode, state, prefs, reordering
       </div>
     ` : ''}
   `;
+  if (lastMarkup.get(panel) !== html) {
+    panel.innerHTML = html;
+    lastMarkup.set(panel, html);
+  }
 }
 
 export function getHeroContextLabel(homeMode) {

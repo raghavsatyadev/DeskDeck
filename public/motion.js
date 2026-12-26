@@ -1,7 +1,57 @@
 const sheetCloseTimers = new WeakMap();
 const onceClassTimers = new WeakMap();
 const tileSettleTimers = new WeakMap();
+const tileOpenTimers = new WeakMap();
 const SELECTABLE_SELECTOR = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]), textarea, pre, code, .mono-pill, .form-error, [contenteditable="true"]';
+
+export function clearTileOpening(state, appId) {
+  if (!state) return;
+  const map = tileOpenTimers.get(state);
+  if (map?.has(appId)) {
+    clearTimeout(map.get(appId));
+    map.delete(appId);
+  }
+  state.openingIds?.delete(appId);
+}
+
+export function holdTileOpening(state, appId, onTimeout, timeoutMs = 15000) {
+  if (!state) return;
+  clearTileOpening(state, appId);
+  let map = tileOpenTimers.get(state);
+  if (!map) {
+    map = new Map();
+    tileOpenTimers.set(state, map);
+  }
+  state.openingIds.add(appId);
+  map.set(appId, setTimeout(() => {
+    map.delete(appId);
+    state.openingIds.delete(appId);
+    if (onTimeout) onTimeout();
+  }, timeoutMs));
+}
+
+export function settleOpenedApps(state, apps, onDone) {
+  if (!state || !state.openingIds?.size) return;
+  for (const item of apps) {
+    if (item.running && state.openingIds.has(item.id)) {
+      clearTileOpening(state, item.id);
+      markTileSettling(state, item.id, onDone);
+    }
+  }
+}
+
+export function clearAllTileTimers(state) {
+  if (!state) return;
+  for (const store of [tileOpenTimers, tileSettleTimers]) {
+    const map = store.get(state);
+    if (map) {
+      for (const timer of map.values()) clearTimeout(timer);
+      map.clear();
+    }
+  }
+  state.openingIds?.clear();
+  state.settlingIds?.clear();
+}
 
 export function clearTileSettling(state, appId) {
   if (!state) return;

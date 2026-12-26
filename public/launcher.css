@@ -111,6 +111,12 @@
   cursor: pointer;
 }
 
+@media (min-width: 640px) {
+  .tile-main-btn {
+    cursor: default;
+  }
+}
+
 .tile-more-btn {
   position: absolute;
   top: 4px;

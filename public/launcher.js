@@ -144,7 +144,11 @@ export function createLauncherController({
     ghost.style.height = `${rect.height}px`;
     ghost.style.left = `${rect.left}px`;
     ghost.style.top = `${rect.top}px`;
-    document.body.appendChild(ghost);
+    const ghostWrap = document.createElement('div');
+    ghostWrap.className = 'app-grid is-reordering';
+    ghostWrap.style.display = 'contents';
+    ghostWrap.appendChild(ghost);
+    document.body.appendChild(ghostWrap);
 
     tile.classList.add('is-drag-source');
     try { tile.setPointerCapture(e.pointerId); } catch {}
@@ -154,6 +158,7 @@ export function createLauncherController({
       appId: tile.dataset.appId,
       pointerId: e.pointerId,
       ghost,
+      ghostWrap,
       offsetX: e.clientX - rect.left,
       offsetY: e.clientY - rect.top,
       lastClientY: e.clientY,
@@ -198,11 +203,21 @@ export function createLauncherController({
   function cleanupDrag() {
     stopAutoScroll();
     if (!drag) return;
-    drag.ghost.remove();
+    drag.ghostWrap.remove();
     const grid = $('app-grid');
     const sourceEl = grid?.querySelector('.app-tile.is-drag-source');
     if (sourceEl) sourceEl.classList.remove('is-drag-source');
     drag = null;
+    if (grid) {
+      const tiles = grid.querySelectorAll(':scope > article.app-tile');
+      const lastIdx = tiles.length - 1;
+      tiles.forEach((tile, idx) => {
+        const upBtn = tile.querySelector('.reorder-move-btn[data-move="up"]');
+        const downBtn = tile.querySelector('.reorder-move-btn[data-move="down"]');
+        if (upBtn) upBtn.disabled = idx === 0;
+        if (downBtn) downBtn.disabled = idx === lastIdx;
+      });
+    }
   }
 
   function clearLongPress() {
@@ -299,6 +314,7 @@ export function createLauncherController({
 
       const btn = e.target.closest('button[data-action]');
       if (btn) {
+        if (btn.getAttribute('aria-disabled') === 'true') return;
         triggerAppAction(btn.dataset.id, btn.dataset.action);
         return;
       }

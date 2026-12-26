@@ -103,21 +103,21 @@ code,
 
 /* Directional Grid & Empty-State Transitions */
 .app-tile.animate-in {
-  animation: tileEnterUp 300ms var(--ease-spring) both;
+  animation: tileEnterUp 300ms var(--ease-spring) backwards;
 }
 
 .app-tile.slide-from-right,
 .empty-state.slide-from-right {
-  animation: slideFromRight 280ms var(--ease-spring) both;
+  animation: slideFromRight 280ms var(--ease-spring) backwards;
 }
 
 .app-tile.slide-from-left,
 .empty-state.slide-from-left {
-  animation: slideFromLeft 280ms var(--ease-spring) both;
+  animation: slideFromLeft 280ms var(--ease-spring) backwards;
 }
 
 .empty-state.animate-in {
-  animation: tileEnterUp 280ms var(--ease-spring) both;
+  animation: tileEnterUp 280ms var(--ease-spring) backwards;
 }
 
 @keyframes tileEnterUp {
@@ -153,22 +153,7 @@ code,
   }
 }
 
-/* Subtle Desktop Tile Hover Lift & Running Pulse */
-@media (hover: hover) and (pointer: fine) {
-  .app-grid:not(.is-reordering) .app-tile {
-    transition:
-      background-color 200ms ease,
-      border-radius 200ms ease,
-      opacity 150ms ease,
-      transform 220ms var(--ease-spring),
-      box-shadow 220ms ease;
-  }
-
-  .app-grid:not(.is-reordering) .app-tile:hover {
-    transform: translateY(-2px);
-  }
-}
-
+/* Running Pulse */
 .app-tile.is-running .status-dot {
   animation: livePulse 2.4s ease-in-out infinite;
 }
@@ -432,6 +417,7 @@ code,
   100% { opacity: 1; transform: translateX(-50%) scaleX(1); }
 }
 @media (prefers-reduced-motion: reduce) {
+  .filter-bar { scroll-behavior: auto; }
   .app-grid:not(.is-reordering) .app-tile.is-opening,
   .app-tile.is-opening .tile-icon-box,
   .app-grid:not(.is-reordering) .app-tile.is-running.is-awake-settle,
