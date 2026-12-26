@@ -273,22 +273,28 @@ export function showAnimatedToast(el, message, isError = false, timers = {}) {
   if (!el) return;
   clearTimeout(timers.show);
   clearTimeout(timers.hide);
-  el.textContent = message;
+  if (timers.frame) cancelAnimationFrame(timers.frame);
   el.classList.toggle('is-error', isError);
-  el.hidden = false;
+  el.textContent = '';
   if (prefersReducedMotion()) {
     el.classList.add('is-visible');
+    timers.frame = requestAnimationFrame(() => {
+      el.textContent = message;
+    });
   } else {
     el.classList.remove('is-visible');
     void el.offsetWidth;
-    requestAnimationFrame(() => el.classList.add('is-visible'));
+    timers.frame = requestAnimationFrame(() => {
+      el.textContent = message;
+      el.classList.add('is-visible');
+    });
   }
   timers.show = setTimeout(() => {
     el.classList.remove('is-visible');
     if (prefersReducedMotion()) {
-      el.hidden = true;
+      el.textContent = '';
     } else {
-      timers.hide = setTimeout(() => { el.hidden = true; }, 210);
+      timers.hide = setTimeout(() => { el.textContent = ''; }, 210);
     }
   }, 2800);
 }
