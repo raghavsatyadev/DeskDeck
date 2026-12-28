@@ -71,6 +71,8 @@ For Windows 10/11 x64, grab the latest portable archive from [GitHub Releases](h
 
 Extract the zip, then follow the login and startup steps below (requires **Node.js 22+**).
 
+Tip: you can track and update DeskDeck releases automatically with [ReleaseDeck](https://github.com/raghavsatyadev/ReleaseDeck).
+
 ### Install with an AI agent (recommended)
 
 DeskDeck ships with an in-repo agent skill at [`skills/deskdeck-install/SKILL.md`](skills/deskdeck-install/SKILL.md) covering both **Windows PC setup** and **Android phone setup** (HTTPS Root CA trust, standalone Chrome PWA install, and Face / Fingerprint passkeys).
@@ -223,6 +225,15 @@ For multiple users, add passwords with `npm run set-auth -- <user> <password>` a
 - **Note:** if `"users"` is omitted from `config.json`, every authenticated user gets access to all apps, all power controls, and Windows unlock.
 
 </details>
+
+## Related Projects
+
+DeskDeck can unlock your Windows PC and launch these companion desktop apps from your phone:
+
+- [media-server-setup-kit](https://github.com/raghavsatyadev/media-server-setup-kit): home media server setup for Windows and Android (includes DeskDeck).
+- [PhoneBackup](https://github.com/raghavsatyadev/PhoneBackup): back up Android folders to your PC over Wi-Fi or USB and browse private photo albums.
+- [JobFinder](https://github.com/raghavsatyadev/JobFinder): local-AI job watcher with a desktop server and Android companion app.
+- [DashLink](https://github.com/raghavsatyadev/DashLink): spare-phone dashcam with a desktop viewer.
 
 ## Support
 
