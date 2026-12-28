@@ -328,3 +328,56 @@
 }
 #diagnostics-sheet input[type="checkbox"] { flex-shrink: 0; width: 22px; height: 22px; accent-color: var(--primary); }
 #diagnostics-sheet .sheet-actions > .btn-primary { flex-grow: 2; }
+
+/* Related apps list inside the controls & settings sheet */
+.related-apps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.related-app-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, transform 110ms ease;
+}
+
+.related-app-row:hover { background: var(--surface-high); }
+.related-app-row:active { transform: scale(0.98); }
+.related-app-row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+.related-app-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.related-app-name {
+  font-size: 0.92rem;
+  font-weight: 620;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.related-app-desc {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.related-app-row > svg {
+  flex-shrink: 0;
+  color: var(--ink-muted);
+}
