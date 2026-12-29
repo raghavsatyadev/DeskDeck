@@ -1,0 +1,10 @@
+# Signed-in coverage against a throwaway fixture server on port 8499 (never port 8420 or auth.json).
+- id: deskdeck_signed_in_fixture_flow
+  project_id: deskdeck
+  name: "Signed-in — Fixture server login, deck apps, theme toggle, Settings and Diagnostics sheets"
+  journey: signed_in
+  driver: static_cmd
+  tier: nightly
+  target_surface: web
+  command: "uv run --project ../TestBench python .testbench/signed-in.py"
+  component_tags: ["DeskDeck", "Auth", "Deck", "Theme", "Settings", "Diagnostics"]
