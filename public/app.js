@@ -1,6 +1,6 @@
 import { api, createThemeController } from '/app-core.js';
 import { initBackClose } from '/back-close.js';
-import { buildIconBoxHtml as renderIconBox, renderAppTiles, renderCategoryFilters, renderHeroSummary } from '/deck-render.js';
+import { bindSearchBar, buildIconBoxHtml as renderIconBox, renderAppTiles, renderCategoryFilters, renderHeroSummary, syncSearchVisibility } from '/deck-render.js';
 import { initDiagnosticsUi } from '/diagnostics.js';
 import { getInitialHomeMode, renderModeBar, renderPowerHomePanel } from '/home-modes.js';
 import { createLauncherController } from '/launcher.js';
@@ -24,6 +24,7 @@ const state = {
   reordering: false,
   homeMode: 'all_apps',
   activeFilter: 'all',
+  searchQuery: '',
   filterKeys: [],
   filterSlideDir: 0,
   pollIntervalMs: 4000,
@@ -66,9 +67,13 @@ function buildIconBoxHtml(app, innerOnly = false) {
 function getFilteredApps() {
   if (state.reordering) return state.apps;
   if (state.homeMode === 'pc_control') return [];
-  if (state.activeFilter === 'all') return state.apps;
-  if (state.activeFilter === 'running') return state.apps.filter((a) => a.running);
-  return state.apps.filter((a) => a.category === state.activeFilter);
+  let list = state.activeFilter === 'all'
+    ? state.apps
+    : state.activeFilter === 'running'
+      ? state.apps.filter((a) => a.running)
+      : state.apps.filter((a) => a.category === state.activeFilter);
+  if (state.searchQuery) list = list.filter((a) => a.name.toLowerCase().includes(state.searchQuery) || a.category.toLowerCase().includes(state.searchQuery));
+  return list;
 }
 
 function renderGrid(scrollActiveFilter = false) {
@@ -84,6 +89,7 @@ function renderGrid(scrollActiveFilter = false) {
     prefs,
     reordering: state.reordering,
   });
+  syncSearchVisibility($, state);
   renderCategoryFilters($, state, scrollActiveFilter);
 
   const isPowerView = !state.reordering && state.homeMode === 'pc_control';
@@ -95,11 +101,7 @@ function renderGrid(scrollActiveFilter = false) {
 
   const items = getFilteredApps();
   const sig = JSON.stringify({
-    r: state.reordering,
-    l: state.hasLoadedApps,
-    p: state.pcReachable,
-    m: state.homeMode,
-    f: state.activeFilter,
+    r: state.reordering, l: state.hasLoadedApps, p: state.pcReachable, m: state.homeMode, f: state.activeFilter, q: state.searchQuery,
     b: [...state.busyIds].sort(), o: [...state.openingIds].sort(), s: [...state.settlingIds].sort(),
     i: items.map((a) => [a.id, a.name, a.category, a.icon, a.running]),
   });
@@ -390,6 +392,7 @@ function bindEvents() {
   });
 
   $('theme-btn').addEventListener('click', toggleTheme);
+  bindSearchBar($, state, () => renderGrid());
 
   const handleModeClick = (e) => {
     const btn = e.target.closest('[data-home-mode]');

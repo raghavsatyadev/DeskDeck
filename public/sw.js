@@ -1,6 +1,6 @@
 // DeskDeck shell-only service worker: caches static UI assets and an offline page.
 // Never caches /api/*, /login, or /deskdeck-ca.crt.
-const CACHE_NAME = 'deskdeck-shell-v3';
+const CACHE_NAME = 'deskdeck-shell-v4';
 // A sleeping PC drops packets silently, so a page load would hang without this.
 const NAVIGATE_TIMEOUT_MS = 8000;
 const SHELL_ASSETS = [

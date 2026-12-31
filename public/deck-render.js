@@ -48,10 +48,36 @@ export function renderHeroSummary($, state) {
   else if (running === 0) headline.textContent = 'Desk is quiet';
   else if (running === 1) headline.textContent = '1 app awake';
   else headline.textContent = `${running} apps awake`;
+  headline.classList.toggle('has-awake', running > 0);
+  document.body.dataset.awake = running > 0 ? 'true' : 'false';
 
   const ctxLabel = $('hero-context-label');
   if (ctxLabel) ctxLabel.textContent = getHeroContextLabel(state.homeMode);
   updateActivityBar($('activity-bar'), running, total);
+}
+
+export function bindSearchBar($, state, onQueryChange) {
+  const input = $('deck-search');
+  const clearBtn = $('deck-search-clear');
+  if (!input) return;
+  const sync = () => {
+    state.searchQuery = input.value.trim().toLowerCase();
+    if (clearBtn) clearBtn.hidden = input.value.length === 0;
+    onQueryChange();
+  };
+  input.addEventListener('input', sync);
+  clearBtn?.addEventListener('click', () => {
+    input.value = '';
+    sync();
+    input.focus();
+  });
+}
+
+export function syncSearchVisibility($, state) {
+  const wrap = $('deck-search-wrap');
+  if (!wrap) return;
+  const show = !state.reordering && state.homeMode === 'all_apps' && state.apps.length > 0;
+  wrap.hidden = !show;
 }
 
 export function renderCategoryFilters($, state, scrollActive = false) {
@@ -218,6 +244,9 @@ export function renderAppTiles($, state, items) {
     if (state.apps.length === 0) {
       if (titleEl) titleEl.textContent = 'No apps configured';
       if (copyEl) copyEl.innerHTML = 'Wire apps in <code>config.json</code> or run <code>npm run apps</code> on your PC.';
+    } else if (state.searchQuery) {
+      if (titleEl) titleEl.textContent = 'No matching apps';
+      if (copyEl) copyEl.textContent = 'Try another name or clear your search.';
     } else {
       if (titleEl) titleEl.textContent = 'Nothing running here';
       if (copyEl) copyEl.innerHTML = 'Switch filters or wire new apps in <code>config.json</code>.';

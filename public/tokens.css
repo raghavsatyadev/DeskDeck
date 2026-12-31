@@ -3,156 +3,192 @@
   --font-sans: 'Google Sans Flex', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Google Sans Code', ui-monospace, 'Cascadia Code', monospace;
 
-  /* M3E Warm Alabaster Light Canvas (OKLCH L ~0.98, C <= 0.012) */
-  --bg: #faf8f5;
+  /* Borealis AI-Era Pure White Canvas & Crystal Frost Glass */
+  --bg: #ffffff;
   --surface-lowest: #ffffff;
-  --surface-low: #f3f0ea;
-  --surface: #ece7df;
-  --surface-high: #e3ddd3;
-  --ink: #1c1922;
-  --ink-muted: #5e5868;
+  --filament-fill: #f4f7fc;
+  --surface-low: rgba(244, 247, 252, 0.9);
+  --surface: rgba(236, 241, 249, 0.92);
+  --surface-high: rgba(225, 232, 244, 0.96);
+  --glass-border: rgba(15, 23, 42, 0.09);
+  --glass-border-hi: rgba(15, 23, 42, 0.16);
+  --glass-sheen: rgba(255, 255, 255, 0.92);
+  --glass-backdrop: blur(18px) saturate(140%);
 
-  /* Expressive Heliotrope Primary (5-10% screen budget) */
-  --primary: #6344b5;
-  --primary-hover: #53369f;
-  --on-primary: #ffffff;
-  --primary-container: #e8ddff;
-  --on-primary-container: #241059;
-  --on-primary-container-muted: #4b3878;
+  --ink: #0a0f18;
+  --ink-muted: #525d72;
 
-  /* Semantic Status (harmonized) */
-  --live-container: #d8f1e3;
-  --on-live-container: #11452b;
-  --on-live-muted: #2d6649;
-  --live-dot: #1c8550;
+  /* App Signature Hue: Cobalt -> Periwinkle */
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --on-primary: #07130d;
+  --on-energy: #07130d;
+  --primary-ink: #1d4ed8;
+  --primary-container: rgba(37, 99, 235, 0.12);
+  --on-primary-container: #133696;
+  --on-primary-container-muted: #3456a8;
+  --primary-rim: rgba(37, 99, 235, 0.34);
+  --primary-glow: rgba(59, 130, 246, 0.14);
 
-  --danger-container: #fadcd9;
-  --on-danger-container: #6e1a16;
-  --danger-solid: #ba332b;
-  --on-danger-solid: #ffffff;
+  --energy-cobalt: linear-gradient(135deg, #4b8bff 0%, #74adff 52%, #b0c4ff 100%);
+  --energy-cobalt-hover: linear-gradient(135deg, #3b7eff 0%, #63a2ff 52%, #a2b8ff 100%);
+  --energy-emerald: linear-gradient(135deg, #10c980 0%, #3ce6b5 54%, #82f2ff 100%);
+  --energy-gold: linear-gradient(135deg, #f59e0b 0%, #fbbf24 56%, #f9a8d4 100%);
+  --energy-coral: linear-gradient(135deg, #f45163 0%, #ff788d 56%, #ffb2c0 100%);
 
-  /* Semantic Multi-Hue Category Families (matched OKLCH L ~0.91) */
-  --cat-browser-bg: #dbe9fa;
-  --cat-browser-fg: #174578;
-  --cat-browser-muted: #3c628e;
+  /* Semantic Status: Alive (Emerald) & Power/Alert (Coral) & Caution (Gold) */
+  --live-container: rgba(16, 185, 129, 0.11);
+  --on-live-container: #065f46;
+  --on-live-muted: #0f766e;
+  --live-dot: #059669;
+  --live-rim: rgba(5, 150, 105, 0.36);
+  --live-glow: rgba(16, 185, 129, 0.13);
 
-  --cat-dev-bg: #f8e5cc;
-  --cat-dev-fg: #6f3f08;
-  --cat-dev-muted: #8c5f2b;
+  --danger-container: rgba(244, 63, 94, 0.1);
+  --on-danger-container: #9f1239;
+  --danger-solid: #e11d48;
+  --on-danger-solid: #07130d;
+  --danger-rim: rgba(225, 29, 72, 0.32);
 
-  --cat-chat-bg: #d9f0e2;
-  --cat-chat-fg: #155233;
-  --cat-chat-muted: #386e51;
+  --sun-ink: #d97706;
+  --moon-ink: #2563eb;
 
-  --cat-media-bg: #f1dff6;
-  --cat-media-fg: #5d2473;
-  --cat-media-muted: #78488b;
+  /* Harmonized Category Fallback Badges */
+  --cat-browser-bg: rgba(59, 130, 246, 0.14);
+  --cat-browser-fg: #1d4ed8;
+  --cat-browser-muted: #3b63a8;
 
-  --cat-work-bg: #f5ebd1;
-  --cat-work-fg: #63490b;
-  --cat-work-muted: #80682f;
+  --cat-dev-bg: rgba(245, 158, 11, 0.15);
+  --cat-dev-fg: #92400e;
+  --cat-dev-muted: #a16207;
 
-  --cat-games-bg: #f9dfe6;
-  --cat-games-fg: #7a203e;
-  --cat-games-muted: #964560;
+  --cat-chat-bg: rgba(16, 185, 129, 0.15);
+  --cat-chat-fg: #047857;
+  --cat-chat-muted: #0f766e;
 
-  --cat-utility-bg: #e9e4dc;
-  --cat-utility-fg: #443e37;
-  --cat-utility-muted: #665e55;
+  --cat-media-bg: rgba(139, 92, 246, 0.15);
+  --cat-media-fg: #6d28d9;
+  --cat-media-muted: #7c3aed;
 
-  /* Tonal washes, Gradient Archive by @lutzvis: Periwinkle Slate + Ocean Cyan.
-     Light leads with the mid stops; the deep ones turn grey on alabaster. */
-  --wash-peri-1: rgb(103 143 238 / 0.15);
-  --wash-peri-2: rgb(160 177 206 / 0.13);
-  --wash-peri-3: rgb(184 221 250 / 0.12);
-  --wash-ocean-1: rgb(43 125 194 / 0.08);
-  --wash-ocean-2: rgb(135 211 242 / 0.13);
-  --wash-ocean-3: rgb(216 245 243 / 0.12);
-  /* Illustration stage only: holds no text, so it can run richer. */
-  --stage-peri-1: rgb(103 143 238 / 0.36);
-  --stage-peri-2: rgb(160 177 206 / 0.26);
-  --stage-ocean-1: rgb(43 125 194 / 0.24);
-  --stage-ocean-2: rgb(135 211 242 / 0.3);
+  --cat-work-bg: rgba(6, 182, 212, 0.15);
+  --cat-work-fg: #0e7490;
+  --cat-work-muted: #0891b2;
+
+  --cat-games-bg: rgba(244, 63, 94, 0.14);
+  --cat-games-fg: #be123c;
+  --cat-games-muted: #e11d48;
+
+  --cat-utility-bg: rgba(100, 116, 139, 0.13);
+  --cat-utility-fg: #334155;
+  --cat-utility-muted: #475569;
+
+  /* StageLight Aurora (held back <= 42% in light for crisp ink contrast) */
+  --stage-cobalt-1: rgba(59, 130, 246, 0.16);
+  --stage-cobalt-2: rgba(129, 140, 248, 0.09);
+  --stage-emerald-1: rgba(16, 185, 129, 0.14);
+  --stage-emerald-2: rgba(56, 189, 248, 0.08);
+  --stage-card-1: rgba(59, 130, 246, 0.22);
+  --stage-card-2: rgba(16, 185, 129, 0.18);
 
   --grad: 0;
   --radius-tile: 26px;
-  --radius-tile-active: 30px;
+  --radius-tile-active: 28px;
   --radius-pill: 999px;
 }
 
 /* Strictly Dark / Light: no system fallback. index.html defaults <html data-theme="dark">. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #14131a;
-  --surface-lowest: #100f15;
-  --surface-low: #1c1a24;
-  --surface: #23202d;
-  --surface-high: #2d293a;
-  --ink: #f2eef8;
-  --ink-muted: #b0a8be;
 
-  --primary: #cbb6ff;
-  --primary-hover: #dacaff;
-  --on-primary: #291361;
-  --primary-container: #392869;
-  --on-primary-container: #ece3ff;
-  --on-primary-container-muted: #c6b6e8;
+  /* Borealis AI-Era Pure Black Canvas & Smoked Glass */
+  --bg: #000000;
+  --surface-lowest: #080a10;
+  --filament-fill: #0d111a;
+  --surface-low: rgba(15, 19, 28, 0.84);
+  --surface: rgba(23, 28, 41, 0.86);
+  --surface-high: rgba(34, 41, 59, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-border-hi: rgba(255, 255, 255, 0.18);
+  --glass-sheen: rgba(255, 255, 255, 0.11);
 
-  --live-container: #163827;
-  --on-live-container: #9be8be;
-  --on-live-muted: #74ba95;
-  --live-dot: #58d994;
+  --ink: #f4f7ff;
+  --ink-muted: #98a4be;
 
-  --danger-container: #451e1d;
-  --on-danger-container: #ffb7b2;
-  --danger-solid: #ef7870;
-  --on-danger-solid: #3b0807;
+  --primary: #5e9eff;
+  --primary-hover: #7bb2ff;
+  --on-primary: #07130d;
+  --on-energy: #07130d;
+  --primary-ink: #8ec2ff;
+  --primary-container: rgba(59, 130, 246, 0.18);
+  --on-primary-container: #c7e0ff;
+  --on-primary-container-muted: #93b8e8;
+  --primary-rim: rgba(96, 165, 250, 0.44);
+  --primary-glow: rgba(59, 130, 246, 0.22);
 
-  --cat-browser-bg: #1c2f46;
-  --cat-browser-fg: #9cc6f8;
-  --cat-browser-muted: #769cc9;
+  --energy-cobalt: linear-gradient(135deg, #3b82f6 0%, #60a5fa 52%, #a5b4fc 100%);
+  --energy-cobalt-hover: linear-gradient(135deg, #4f92ff 0%, #75b4ff 52%, #b8c4ff 100%);
+  --energy-emerald: linear-gradient(135deg, #00c97a 0%, #1ee3a8 54%, #7cf0ff 100%);
+  --energy-gold: linear-gradient(135deg, #f59e0b 0%, #fbbf24 54%, #f9a8d4 100%);
+  --energy-coral: linear-gradient(135deg, #ef4456 0%, #fb7185 55%, #fda4af 100%);
 
-  --cat-dev-bg: #3b2916;
-  --cat-dev-fg: #f6bd78;
-  --cat-dev-muted: #c7985d;
+  --live-container: rgba(16, 185, 129, 0.14);
+  --on-live-container: #86f7ce;
+  --on-live-muted: #5fd2ad;
+  --live-dot: #1ee3a8;
+  --live-rim: rgba(30, 227, 168, 0.46);
+  --live-glow: rgba(16, 185, 129, 0.19);
 
-  --cat-chat-bg: #173626;
-  --cat-chat-fg: #8adba9;
-  --cat-chat-muted: #67ad82;
+  --danger-container: rgba(244, 63, 94, 0.16);
+  --on-danger-container: #ffa3b5;
+  --danger-solid: #fb7185;
+  --on-danger-solid: #07130d;
+  --danger-rim: rgba(251, 113, 133, 0.44);
 
-  --cat-media-bg: #341e3e;
-  --cat-media-fg: #dfaef2;
-  --cat-media-muted: #b386c4;
+  --sun-ink: #fbbf24;
+  --moon-ink: #93c5fd;
 
-  --cat-work-bg: #372d16;
-  --cat-work-fg: #ead084;
-  --cat-work-muted: #bca666;
+  --cat-browser-bg: rgba(59, 130, 246, 0.2);
+  --cat-browser-fg: #93c5fd;
+  --cat-browser-muted: #6fa3e0;
 
-  --cat-games-bg: #3d1d29;
-  --cat-games-fg: #f7a6be;
-  --cat-games-muted: #c97f96;
+  --cat-dev-bg: rgba(245, 158, 11, 0.2);
+  --cat-dev-fg: #fcd34d;
+  --cat-dev-muted: #d4a644;
 
-  --cat-utility-bg: #2a2730;
-  --cat-utility-fg: #d4cddc;
-  --cat-utility-muted: #a49cb0;
+  --cat-chat-bg: rgba(16, 185, 129, 0.2);
+  --cat-chat-fg: #6ee7b7;
+  --cat-chat-muted: #4cb992;
 
-  /* Dark leads with the deep stops under a thin mid-tone glow. */
-  --wash-peri-1: rgb(103 143 238 / 0.14);
-  --wash-peri-2: rgb(59 51 98 / 0.5);
-  --wash-peri-3: rgb(42 53 96 / 0.24);
-  --wash-ocean-1: rgb(43 125 194 / 0.14);
-  --wash-ocean-2: rgb(15 41 74 / 0.5);
-  --wash-ocean-3: rgb(15 41 74 / 0.22);
-  --stage-peri-1: rgb(103 143 238 / 0.26);
-  --stage-peri-2: rgb(59 51 98 / 0.7);
-  --stage-ocean-1: rgb(43 125 194 / 0.3);
-  --stage-ocean-2: rgb(15 41 74 / 0.75);
+  --cat-media-bg: rgba(167, 139, 250, 0.2);
+  --cat-media-fg: #c4b5fd;
+  --cat-media-muted: #9e8dd4;
+
+  --cat-work-bg: rgba(34, 211, 238, 0.2);
+  --cat-work-fg: #67e8f9;
+  --cat-work-muted: #4eb8ca;
+
+  --cat-games-bg: rgba(251, 113, 133, 0.2);
+  --cat-games-fg: #fda4af;
+  --cat-games-muted: #cf7b88;
+
+  --cat-utility-bg: rgba(148, 163, 184, 0.16);
+  --cat-utility-fg: #cbd5e1;
+  --cat-utility-muted: #94a3b8;
+
+  /* StageLight Aurora (held back <= 58% in dark for pure-black depth) */
+  --stage-cobalt-1: rgba(59, 130, 246, 0.28);
+  --stage-cobalt-2: rgba(99, 102, 241, 0.12);
+  --stage-emerald-1: rgba(16, 185, 129, 0.2);
+  --stage-emerald-2: rgba(34, 211, 238, 0.09);
+  --stage-card-1: rgba(59, 130, 246, 0.26);
+  --stage-card-2: rgba(16, 185, 129, 0.22);
 
   --grad: -25;
 }
 
 /* Signature feathered circular theme reveal (matches portfolio & CMP apps) */
 @property --vt-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --filament-angle { syntax: "<angle>"; inherits: false; initial-value: 115deg; }
 ::view-transition-group(root), ::view-transition-image-pair(root), ::view-transition-old(root) { animation: none; }
 ::view-transition-old(root), ::view-transition-new(root) {
   mix-blend-mode: normal;

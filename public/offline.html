@@ -5,13 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>DeskDeck — PC not reachable</title>
   <style>
-    :root { -webkit-tap-highlight-color: transparent; color-scheme: dark light; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
-    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: #14131a; color: #f2eef8; box-sizing: border-box; }
-    main { width: 100%; max-width: 390px; background: #1c1a24; border-radius: 28px; padding: 26px 22px; text-align: center; box-sizing: border-box; }
-    h1 { margin: 0 0 10px; font-size: 1.5rem; }
-    p { margin: 0 0 20px; color: #b0a8be; line-height: 1.45; font-size: 0.95rem; }
+    :root { -webkit-tap-highlight-color: transparent; color-scheme: dark light; font-family: 'Google Sans Flex', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    body {
+      margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px;
+      background:
+        radial-gradient(520px 260px at 50% 0%, rgba(59, 130, 246, 0.24), transparent 72%),
+        #000000;
+      color: #f4f7ff; box-sizing: border-box;
+    }
+    main {
+      width: 100%; max-width: 390px;
+      background: rgba(15, 19, 28, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      border-radius: 28px; padding: 28px 22px; text-align: center; box-sizing: border-box;
+    }
+    h1 { margin: 0 0 10px; font-size: 1.5rem; letter-spacing: -0.02em; }
+    p { margin: 0 0 22px; color: #98a4be; line-height: 1.48; font-size: 0.94rem; }
     button[aria-busy] { opacity: 0.6; }
-    button { width: 100%; min-height: 52px; border: none; border-radius: 999px; background: #cbb6ff; color: #291361; font: inherit; font-weight: 650; font-size: 1rem; cursor: pointer; }
+    button {
+      width: 100%; min-height: 52px; border: none; border-radius: 999px;
+      background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 54%, #a5b4fc 100%);
+      color: #07130d; font: inherit; font-weight: 660; font-size: 1rem; cursor: pointer;
+    }
+    @media (prefers-color-scheme: light) {
+      body {
+        background:
+          radial-gradient(520px 260px at 50% 0%, rgba(59, 130, 246, 0.15), transparent 72%),
+          #ffffff;
+        color: #0a0f18;
+      }
+      main {
+        background: rgba(244, 247, 252, 0.92);
+        border: 1px solid rgba(15, 23, 42, 0.1);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      }
+      p { color: #525d72; }
+    }
   </style>
 </head>
 <body>

@@ -1,4 +1,4 @@
-/* Setup guide */
+/* Borealis Setup Guide */
 
 .onboarding-view {
   min-height: calc(100dvh - 48px);
@@ -36,17 +36,18 @@
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--ink-muted) 45%, transparent);
+  background: var(--surface-high);
+  border: 1px solid var(--glass-border);
   transition: width 220ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 180ms ease;
 }
 
-.onb-dot.is-done { background: var(--live-dot); }
-.onb-dot.is-current { width: 28px; background: var(--primary); }
+.onb-dot.is-done { background: var(--live-dot); border-color: transparent; }
+.onb-dot.is-current { width: 28px; background: var(--energy-cobalt); border-color: transparent; }
 
 .onb-skip-btn {
-  min-height: 48px;
-  min-width: 48px;
-  border: none;
+  min-height: 46px;
+  min-width: 46px;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--ink-muted);
   font-family: var(--font-sans);
@@ -57,7 +58,7 @@
   cursor: pointer;
 }
 
-.onb-skip-btn:hover { background: var(--surface-low); color: var(--ink); }
+.onb-skip-btn:hover { background: var(--surface-low); border-color: var(--glass-border); color: var(--ink); }
 
 .onb-body {
   display: flex;
@@ -75,7 +76,7 @@
   margin: 0;
   font-size: clamp(1.55rem, 1.15rem + 1.8vw, 2rem);
   line-height: 1.12;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.028em;
   font-weight: 680;
   font-variation-settings: 'opsz' 64, 'wdth' 104, 'ROND' 60, 'GRAD' var(--grad);
 }
@@ -89,14 +90,16 @@
   line-height: 1.45;
 }
 
-/* Illustration */
+/* Illustration Stage with Borealis Aurora */
 .onb-stage {
   background:
-    radial-gradient(75% 130% at 8% 0%, var(--stage-peri-1), var(--stage-peri-2) 45%, transparent),
-    radial-gradient(75% 130% at 94% 100%, var(--stage-ocean-1), var(--stage-ocean-2) 45%, transparent),
+    radial-gradient(75% 130% at 10% 0%, var(--stage-card-1), transparent 64%),
+    radial-gradient(75% 130% at 92% 100%, var(--stage-card-2), transparent 64%),
     var(--surface-low);
+  border: 1px solid var(--glass-border-hi);
+  box-shadow: inset 0 1px 0 var(--glass-sheen);
   border-radius: 26px;
-  padding: 8px 14px;
+  padding: 10px 14px;
 }
 
 .onb-svg { width: 100%; max-height: 132px; height: auto; display: block; }
@@ -104,20 +107,23 @@
 .onb-status-ok {
   display: inline-flex;
   align-items: center;
-  min-height: 24px;
+  min-height: 26px;
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 0.74rem;
-  font-weight: 630;
+  font-weight: 640;
   background: var(--live-container);
+  border: 1px solid var(--live-rim);
   color: var(--on-live-container);
   white-space: nowrap;
 }
 
-/* Cards, Chips & Toggles */
+/* Smoked/Frost Glass Cards, Pills & Energy Switches */
 .onb-card {
   container: onb-card / inline-size;
   background: var(--surface-low);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-sheen);
   border-radius: 24px;
   padding: 16px;
   display: flex;
@@ -161,48 +167,59 @@
 
 .onb-pill-btn {
   flex-shrink: 0;
-  min-height: 48px;
-  padding: 8px 14px;
-  border: none;
+  min-height: 46px;
+  padding: 8px 16px;
+  border: 1px solid var(--glass-border);
   border-radius: 999px;
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 620;
   cursor: pointer;
 }
 
-.onb-pill-btn.is-primary { background: var(--primary); color: var(--on-primary); }
+.onb-pill-btn:hover { background: var(--surface-high); }
+
+.onb-pill-btn.is-primary {
+  background: var(--energy-cobalt);
+  border-color: transparent;
+  color: var(--on-energy);
+  font-weight: 660;
+}
 
 .onb-switch {
   appearance: none;
-  width: 46px;
+  width: 48px;
   height: 28px;
   border-radius: 999px;
   background: var(--surface-high);
-  box-shadow: inset 0 0 0 2px var(--ink-muted);
+  border: 1px solid var(--glass-border-hi);
   position: relative;
   flex-shrink: 0;
   cursor: pointer;
-  transition: background-color 160ms ease, box-shadow 160ms ease;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .onb-switch::after {
   content: '';
   position: absolute;
-  top: 3px;
-  left: 3px;
+  top: 2px;
+  left: 2px;
   width: 22px;
   height: 22px;
   border-radius: 50%;
   background: var(--ink-muted);
-  transform: scale(0.73);
-  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 160ms ease;
+  transform: scale(0.76);
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 160ms ease;
 }
 
-.onb-switch:checked { background: var(--primary); box-shadow: none; }
-.onb-switch:checked::after { background: var(--on-primary); transform: translateX(18px); }
+.onb-switch:checked {
+  background: var(--energy-cobalt);
+  border-color: transparent;
+  box-shadow: 0 0 12px var(--primary-glow);
+}
+.onb-switch:checked::after { background: var(--on-energy); transform: translateX(20px) scale(0.92); }
 .onb-switch:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .onb-footer {
@@ -248,6 +265,7 @@
   padding: 6px 10px;
   border-radius: 10px;
   background: var(--surface);
+  border: 1px solid var(--glass-border);
   color: var(--ink);
   overflow-wrap: anywhere;
 }

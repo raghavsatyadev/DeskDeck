@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="dark light" />
-    <meta id="meta-theme-color" name="theme-color" content="#14131A" />
+    <meta id="meta-theme-color" name="theme-color" content="#000000" />
     <script src="/theme-init.js"></script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -138,6 +138,16 @@
 
         <nav id="mode-bar" class="mode-bar" aria-label="Home mode" hidden></nav>
         <section id="power-home-panel" class="power-home-panel" aria-label="PC quick controls" hidden></section>
+
+        <div id="deck-search-wrap" class="deck-search-wrap" hidden>
+          <div class="filament-pill">
+            <svg class="filament-spark" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 2c.6 5.2 4.8 9.4 10 10-5.2.6-9.4 4.8-10 10-.6-5.2-4.8-9.4-10-10 5.2-.6 9.4-4.8 10-10Z" fill="url(#spark-grad)"/><defs><linearGradient id="spark-grad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#4285F4"/><stop offset="35%" stop-color="#34A853"/><stop offset="70%" stop-color="#FBBC04"/><stop offset="100%" stop-color="#EA4335"/></linearGradient></defs></svg>
+            <input id="deck-search" class="deck-search-input" type="search" placeholder="Find or jump to an app…" aria-label="Search apps" autocomplete="off" autocorrect="off" spellcheck="false" />
+            <button id="deck-search-clear" type="button" class="deck-search-clear" aria-label="Clear search" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
 
         <nav id="filter-bar" class="filter-bar" aria-label="App categories" hidden></nav>
         <section id="app-grid" class="app-grid"></section>
@@ -409,10 +419,10 @@
             <input id="diag-optin-toggle" type="checkbox" />
             <span>Enable local crash &amp; diagnostic logs (stored only on PC)</span>
           </label>
-          <div id="diag-crash-banner" hidden style="padding:8px 10px;border-radius:10px;margin-bottom:10px;border:1px solid currentColor;font-size:13px;">
+          <div id="diag-crash-banner" class="diag-crash-banner" hidden>
             <strong>Previous crash captured:</strong> <span id="diag-crash-summary"></span>
           </div>
-          <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="diag-fields">
             <div id="diag-kind" class="segmented" role="radiogroup" aria-label="Report type">
               <label><input type="radio" name="diag-kind" value="bug" checked /><span>Bug</span></label>
               <label><input type="radio" name="diag-kind" value="crash" /><span>Crash</span></label>
@@ -422,9 +432,9 @@
             <textarea id="diag-desc" class="field-input" rows="3" aria-label="Description" placeholder="What happened? Steps to reproduce..."></textarea>
             <label class="diag-check-row"><input id="diag-inc-env" type="checkbox" checked /><span>Include app &amp; OS info</span></label>
             <label class="diag-check-row"><input id="diag-inc-logs" type="checkbox" /><span>Include recent redacted local logs</span></label>
-            <details style="font-size:12px;">
-              <summary style="cursor:pointer;">Preview exact GitHub issue</summary>
-              <pre id="diag-preview" style="max-height:140px;overflow:auto;white-space:pre-wrap;font-size:11px;padding:8px;border-radius:8px;"></pre>
+            <details class="diag-preview-box">
+              <summary>Preview exact GitHub issue</summary>
+              <pre id="diag-preview" class="diag-preview-pre"></pre>
             </details>
           </div>
           <div class="sheet-actions" style="margin-top:12px;flex-wrap:wrap;gap:8px;">
