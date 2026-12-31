@@ -123,6 +123,14 @@ def main() -> int:
             expect(page.locator("#app-grid")).to_contain_text("Calculator")
             print("ok   signed-in deck shows fixture apps (Notepad, Calculator)")
 
+            expect(page.locator("#deck-search")).to_be_visible()
+            page.fill("#deck-search", "Note")
+            expect(page.locator("#app-grid")).to_contain_text("Notepad")
+            expect(page.locator("#app-grid")).not_to_contain_text("Calculator")
+            page.click("#deck-search-clear")
+            expect(page.locator("#app-grid")).to_contain_text("Calculator")
+            print("ok   4-colour filament search pill filters and clears deck apps")
+
             overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
             assert not overflow, "Horizontal overflow detected on signed-in deck"
             print("ok   no horizontal overflow on signed-in deck")
