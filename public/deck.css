@@ -24,7 +24,8 @@
 .filament-pill:focus-within {
   box-shadow:
     inset 0 1px 0 var(--glass-sheen),
-    0 0 0 3px var(--primary-glow);
+    0 0 0 2px var(--primary-rim),
+    0 0 0 5px var(--primary-glow);
   animation: filamentSweep 4.8s linear infinite;
 }
 
@@ -49,6 +50,14 @@
   font-size: 0.96rem;
   font-weight: 500;
   outline: none;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.filament-pill > :is(input, textarea):is(:focus, :focus-visible),
+.deck-search-input:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
 }
 
 .deck-search-input::placeholder { color: var(--ink-muted); }
@@ -66,6 +75,8 @@
   place-items: center;
   cursor: pointer;
 }
+
+.deck-search-clear:focus-visible { outline-offset: -2px; }
 
 @media (hover: hover) {
   .deck-search-clear:hover { color: var(--ink); background: var(--surface-high); }

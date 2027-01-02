@@ -397,7 +397,7 @@
 }
 
 #diagnostics-sheet textarea.field-input { resize: vertical; }
-#diagnostics-sheet .field-input:focus {
+#diagnostics-sheet .field-input:is(:focus, :focus-visible) {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-glow);
   outline: none;

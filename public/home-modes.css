@@ -156,6 +156,7 @@
   color: var(--on-energy);
   font-weight: 660;
 }
+.segmented input:is(:focus, :focus-visible) { outline: none; }
 .segmented input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: -2px; }
 #diagnostics-sheet .segmented { background: var(--surface-lowest); }
 

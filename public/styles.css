@@ -140,7 +140,8 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 170px; }
   transition: border-color 150ms ease, background-color 140ms ease;
 }
 
-.field input:focus {
+.field input:is(:focus, :focus-visible) {
+  outline: none;
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-glow);
 }
@@ -407,6 +408,7 @@ body:has(#onboarding-view:not([hidden])) { --wash-h: 170px; }
   border: none; border-radius: 12px; background: transparent; color: var(--ink-muted);
   display: grid; place-items: center; cursor: pointer;
 }
+.pass-eye-btn:focus-visible { outline-offset: -2px; }
 @media (hover: hover) {
   .pass-eye-btn:hover { background: var(--surface-low); color: var(--ink); }
 }
