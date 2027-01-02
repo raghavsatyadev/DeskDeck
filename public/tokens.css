@@ -1,3 +1,18 @@
+@font-face {
+  font-family: 'Google Sans Flex';
+  src: url('/GoogleSansFlex.woff2') format('woff2');
+  font-weight: 400 800;
+  font-stretch: 100% 110%;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Google Sans Code';
+  src: url('/GoogleSansCode.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   --font-sans: 'Google Sans Flex', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -21,7 +36,7 @@
   /* App Signature Hue: Cobalt -> Periwinkle */
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
-  --on-primary: #07130d;
+  --on-primary: #ffffff;
   --on-energy: #07130d;
   --primary-ink: #1d4ed8;
   --primary-container: rgba(37, 99, 235, 0.12);
@@ -47,7 +62,7 @@
   --danger-container: rgba(244, 63, 94, 0.1);
   --on-danger-container: #9f1239;
   --danger-solid: #e11d48;
-  --on-danger-solid: #07130d;
+  --on-danger-solid: #ffffff;
   --danger-rim: rgba(225, 29, 72, 0.32);
 
   --sun-ink: #d97706;
@@ -184,6 +199,22 @@
   --stage-card-2: rgba(16, 185, 129, 0.22);
 
   --grad: -25;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-backdrop: none;
+    --surface-low: #f4f7fc;
+    --surface: #ecf1f9;
+    --surface-high: #e1e8f4;
+  }
+
+  :root[data-theme='dark'] {
+    --glass-backdrop: none;
+    --surface-low: #0f131c;
+    --surface: #171c29;
+    --surface-high: #22293b;
+  }
 }
 
 /* Signature feathered circular theme reveal (matches portfolio & CMP apps) */

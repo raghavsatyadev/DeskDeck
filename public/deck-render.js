@@ -22,15 +22,16 @@ function shapeBadgeHtml(category, iconKey) {
   `;
 }
 
-export function buildIconBoxHtml(state, app, innerOnly = false) {
+export function buildIconBoxHtml(state, app, innerOnly = false, index = 0) {
   const safeId = escapeHtml(app.id);
   const hasRealLogo = !state.failedIcons.has(app.id);
+  const lazyAttr = index >= 8 ? ' loading="lazy"' : '';
   const imgHtml = hasRealLogo
-    ? `<img class="app-logo-img" src="/api/apps/${encodeURIComponent(app.id)}/icon" alt="" loading="lazy" data-icon-id="${safeId}" />`
+    ? `<img class="app-logo-img" src="/api/apps/${encodeURIComponent(app.id)}/icon" alt="" width="42" height="42"${lazyAttr} data-icon-id="${safeId}" />`
     : '';
   const inner = `${imgHtml}${shapeBadgeHtml(app.category, app.icon)}<span class="live-dot" aria-hidden="true"></span>`;
   if (innerOnly) return inner;
-  return `<div class="tile-icon-box${hasRealLogo ? ' has-logo' : ''}">${inner}</div>`;
+  return `<div class="tile-icon-box">${inner}</div>`;
 }
 
 export function renderHeroSummary($, state) {
@@ -105,15 +106,25 @@ export function renderCategoryFilters($, state, scrollActive = false) {
   renderFilterChips(bar, filters, state.activeFilter, CATEGORY_LABELS, escapeHtml, { rebuilt, scrollActive });
 }
 
-function attachLogoErrorHandlers(state, container) {
+export function attachLogoHandlers(state, container) {
   for (const img of container.querySelectorAll('img.app-logo-img')) {
-    img.addEventListener('error', () => {
+    const markLoaded = () => {
+      if (img.naturalWidth > 0) {
+        img.closest('.tile-icon-box')?.classList.add('has-logo');
+      }
+    };
+    const markFailed = () => {
       const id = img.dataset.iconId;
       if (id) state.failedIcons.add(id);
-      const box = img.closest('.tile-icon-box');
-      if (box) box.classList.remove('has-logo');
+      img.closest('.tile-icon-box')?.classList.remove('has-logo');
       img.remove();
-    }, { once: true });
+    };
+    if (img.complete && img.naturalWidth > 0) {
+      markLoaded();
+      continue;
+    }
+    img.addEventListener('load', markLoaded, { once: true });
+    img.addEventListener('error', markFailed, { once: true });
   }
 }
 
@@ -157,9 +168,9 @@ function patchAppTile(tile, state, app, index, totalCount) {
     tile.dataset.category = nextCat;
     const iconBox = tile.querySelector('.tile-icon-box');
     if (iconBox) {
-      iconBox.classList.toggle('has-logo', !state.failedIcons.has(app.id));
-      iconBox.innerHTML = buildIconBoxHtml(state, app, true);
-      attachLogoErrorHandlers(state, iconBox);
+      iconBox.classList.remove('has-logo');
+      iconBox.innerHTML = buildIconBoxHtml(state, app, true, index);
+      attachLogoHandlers(state, iconBox);
     }
   }
 
@@ -295,7 +306,7 @@ export function renderAppTiles($, state, items) {
         <article class="app-tile${runClass}${busyClass}${openingClass}${settleClass}${animClass}"${animStyle}${ariaBusy} data-app-id="${safeId}" data-icon="${escapeHtml(app.icon || '')}" data-category="${escapeHtml(app.category || '')}">
           <button type="button" class="tile-main-btn" data-tile-open="${safeId}" aria-label="${safeName}, ${statusLabel}"${state.reordering ? ' tabindex="-1"' : ''}>
             <div class="tile-head">
-              ${buildIconBoxHtml(state, app, false)}
+              ${buildIconBoxHtml(state, app, false, index)}
               <span class="status-pill" data-status="${statusLabel}"><span class="status-dot"></span>${statusLabel}</span>
             </div>
             <div class="tile-meta">
@@ -310,7 +321,7 @@ export function renderAppTiles($, state, items) {
     })
     .join('');
 
-  attachLogoErrorHandlers(state, grid);
+  attachLogoHandlers(state, grid);
   if (animName) {
     for (const tile of grid.querySelectorAll(':scope > article.app-tile')) {
       const onEnd = (e) => {

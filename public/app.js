@@ -16,7 +16,7 @@ const device = createDeviceHelpers();
 
 const state = {
   authenticated: false,
-  username: null,
+  username: null, diagnosticsAdmin: false,
   permissions: { unlock: false, powerActions: [] },
   apps: [],
   busyIds: new Set(), openingIds: new Set(), settlingIds: new Set(),
@@ -60,8 +60,8 @@ function haptic(ms = 12) {
 
 const { applySavedTheme, toggleTheme } = createThemeController($, haptic);
 
-function buildIconBoxHtml(app, innerOnly = false) {
-  return renderIconBox(state, app, innerOnly);
+function buildIconBoxHtml(app, innerOnly = false, index = 0) {
+  return renderIconBox(state, app, innerOnly, index);
 }
 
 function getFilteredApps() {
@@ -165,7 +165,7 @@ async function runBiometricLogin(isAuto = false) {
   try {
     await loginWithPasskey(api);
     const status = await api('/api/auth/status');
-    setAuthenticated(true, status.wifi, status.webauthn, status.username, status.permissions);
+    setAuthenticated(true, status.wifi, status.webauthn, status.username, status.permissions, status.diagnosticsAdmin);
   } catch (err) {
     showPasswordForm();
     if (!err.cancelled || !isAuto) {
@@ -178,12 +178,10 @@ async function runBiometricLogin(isAuto = false) {
   }
 }
 
-function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permissions = null) {
-  state.authenticated = isAuth;
-  state.username = isAuth ? username : null;
-  state.permissions = isAuth && permissions
-    ? permissions
-    : { unlock: false, powerActions: [] };
+function setAuthenticated(isAuth, wifiInfo, webauthnInfo, username = null, permissions = null, diagnosticsAdmin = false) {
+  state.authenticated = isAuth; state.username = isAuth ? username : null;
+  state.diagnosticsAdmin = Boolean(isAuth && diagnosticsAdmin);
+  state.permissions = isAuth && permissions ? permissions : { unlock: false, powerActions: [] };
   if (wifiInfo) state.wifiInfo = wifiInfo;
   if (webauthnInfo) state.webauthn = webauthnInfo;
   $('unreachable-view').hidden = true;
@@ -282,6 +280,7 @@ async function refreshApps({ fresh = false } = {}) {
     state.pollFailCount = 0;
     state.system = data.system || state.system;
     if (data.permissions) state.permissions = data.permissions;
+    if (typeof data.diagnosticsAdmin === 'boolean') state.diagnosticsAdmin = data.diagnosticsAdmin;
     state.pollIntervalMs = data.pollIntervalMs || 4000;
     $('offline-banner').hidden = true;
     const banner = $('lock-banner');
@@ -337,8 +336,12 @@ async function triggerAppAction(appId, action) {
     if (action === 'open') {
       if (res.app?.running) { clearTileOpening(state, appId); markTileSettling(state, appId, () => { if (state.authenticated) renderGrid(); }); haptic(14); showToast(`Opened ${app.name}`); }
       else { keepOpening = true; holdTileOpening(state, appId, () => { if (state.authenticated) renderGrid(); }, 15000); showToast(`Starting ${app.name}…`); }
-    } else if (res.app?.running && action !== 'force-close') showToast(`${app.name} is still open. Use Force kill to end it.`, true);
-    else if (res.app?.running) showToast(`${app.name} could not be closed`, true);
+    } else if (res.app?.running) {
+      const detail = res.app.closeErrors?.[0];
+      const msg = detail && /access is denied/i.test(detail) ? `${app.name} is running elevated (Access is denied).`
+        : action !== 'force-close' ? `${app.name} is still open.${detail ? ` (${detail})` : ' Use Force kill to end it.'}` : `${app.name} could not be closed${detail ? `: ${detail}` : ''}`;
+      showToast(msg, true);
+    }
     else { clearTileSettling(state, appId); showToast(`Closed ${app.name}`); }
   } catch (err) {
     if (err.status === 401) { setAuthenticated(false); return; }
@@ -386,7 +389,7 @@ function bindEvents() {
   launcher.bind();
   onboarding.bind();
   initDiagnosticsUi({
-    showToast,
+    showToast, canManageServerLogs: () => state.diagnosticsAdmin,
     openSheet: (el) => power.openSheet(el.id, 'diagnostics-close-btn'),
     closeSheet: () => power.closeAllSheets(),
   });
@@ -466,7 +469,7 @@ async function bootstrapStatus(manual = false) {
   if (retryBtn) { retryBtn.removeAttribute('aria-busy'); retryBtn.textContent = 'Retry now'; }
   if (!err) {
     state.bootstrapFailCount = 0;
-    setAuthenticated(Boolean(status.authenticated), status.wifi, status.webauthn, status.username, status.permissions);
+    setAuthenticated(Boolean(status.authenticated), status.wifi, status.webauthn, status.username, status.permissions, status.diagnosticsAdmin);
   } else {
     state.bootstrapFailCount = Math.min(state.bootstrapFailCount + 1, 4);
     $('unreachable-view').hidden = false;

@@ -1,3 +1,4 @@
+import { attachLogoHandlers } from '/deck-render.js';
 import { closeAnimatedSheet, flipReorderGrid, openAnimatedSheet, triggerOnceClass } from '/motion.js';
 import { setBackgroundInert } from '/power-helpers.js';
 
@@ -40,8 +41,9 @@ export function createLauncherController({
     activeSheetAppId = appId;
     haptic(18);
     const iconEl = $('app-sheet-icon');
-    iconEl.classList.toggle('has-logo', !state.failedIcons.has(app.id));
-    iconEl.innerHTML = buildIconBoxHtml(app, true);
+    iconEl.classList.remove('has-logo');
+    iconEl.innerHTML = buildIconBoxHtml(app, true, 0);
+    attachLogoHandlers(state, iconEl);
     $('app-sheet-title').textContent = app.name;
     $('app-sheet-status').textContent = app.running ? 'Running on PC' : 'Idle';
     $('app-sheet-kill-btn').hidden = !app.running;
@@ -61,7 +63,6 @@ export function createLauncherController({
     const bar = $('reorder-bar');
     bar.hidden = false;
     triggerOnceClass(bar, 'banner-enter', 300);
-    $('reorder-btn')?.classList.add('is-active');
     state.lastGridSig = '';
     renderGrid();
     haptic(12);
@@ -76,7 +77,6 @@ export function createLauncherController({
     state.reordering = false;
     originalOrder = [];
     $('reorder-bar').hidden = true;
-    $('reorder-btn')?.classList.remove('is-active');
     state.lastGridSig = '';
     renderGrid();
   }
@@ -226,10 +226,6 @@ export function createLauncherController({
   }
 
   function bind() {
-    $('reorder-btn')?.addEventListener('click', () => {
-      if (state.reordering) exitReorderMode(true);
-      else enterReorderMode();
-    });
     $('reorder-cancel-btn').addEventListener('click', () => exitReorderMode(true));
     $('reorder-save-btn').addEventListener('click', saveReorder);
 

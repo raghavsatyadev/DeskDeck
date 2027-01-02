@@ -146,6 +146,11 @@ def main() -> int:
             expect(page.locator("#power-sheet")).to_be_visible()
             page.click("#open-diagnostics-btn")
             expect(page.locator("#diagnostics-sheet")).to_be_visible()
+            page.wait_for_load_state("networkidle")
+            page.wait_for_timeout(200)
+            expect(page.locator("#diag-optin-row")).to_be_hidden()
+            expect(page.locator("#diag-preview")).to_contain_text("## Summary")
+            expect(page.locator("#diag-preview")).to_contain_text("## Environment")
             print("ok   settings/controls sheet and diagnostics sheet open")
 
             assert not console_errors, f"Console errors: {console_errors}"

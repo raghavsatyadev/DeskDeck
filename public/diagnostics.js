@@ -5,8 +5,11 @@ const MAX_ENCODED_BODY = 4800;
 
 function buildIssueUrl({ kind, title, description, env, crash, logs, includeEnv, includeCrash, includeLogs }) {
   const lines = ['## Summary', (description || '').trim() || '_Describe what happened._'];
-  if (includeEnv && env) {
-    lines.push('', '## Environment', `- **App:** DeskDeck ${env.appVersion || ''}`, `- **Server:** ${env.platform || ''}`, `- **Client:** ${navigator.userAgent}`);
+  if (includeEnv) {
+    lines.push('', '## Environment');
+    if (env?.appVersion) lines.push(`- **App:** DeskDeck ${env.appVersion}`);
+    if (env?.platform) lines.push(`- **Server:** ${env.platform}`);
+    lines.push(`- **Client:** ${navigator.userAgent}`);
   }
   if (includeCrash && crash) {
     lines.push('', '## Crash Details', `- **Time:** ${crash.timestamp}`, `- **Error:** \`${crash.summary}\``, '', '<details><summary>Stack trace</summary>', '', '```text', crash.stackTrace || '', '```', '</details>');
@@ -36,10 +39,11 @@ function buildIssueUrl({ kind, title, description, env, crash, logs, includeEnv,
   };
 }
 
-export function initDiagnosticsUi({ showToast, openSheet, closeSheet }) {
+export function initDiagnosticsUi({ showToast, openSheet, closeSheet, canManageServerLogs = () => true }) {
   const sheet = document.getElementById('diagnostics-sheet');
   const openBtn = document.getElementById('open-diagnostics-btn');
   const closeBtn = document.getElementById('diagnostics-close-btn');
+  const optInRow = document.getElementById('diag-optin-row');
   const optInToggle = document.getElementById('diag-optin-toggle');
   const optInStatus = document.getElementById('diag-optin-status');
   const clearBtn = document.getElementById('diag-clear-btn');
@@ -49,6 +53,7 @@ export function initDiagnosticsUi({ showToast, openSheet, closeSheet }) {
   const titleInput = document.getElementById('diag-title');
   const descInput = document.getElementById('diag-desc');
   const incEnv = document.getElementById('diag-inc-env');
+  const incLogsRow = document.getElementById('diag-inc-logs-row');
   const incLogs = document.getElementById('diag-inc-logs');
   const previewBox = document.getElementById('diag-preview');
   const copyBtn = document.getElementById('diag-copy-btn');
@@ -83,9 +88,34 @@ export function initDiagnosticsUi({ showToast, openSheet, closeSheet }) {
   }
 
   async function refresh() {
+    const isAdmin = Boolean(canManageServerLogs());
+    if (!isAdmin) {
+      diagState = null;
+      recentLogs = [];
+      optInStatus.hidden = true;
+      if (optInRow) optInRow.hidden = true;
+      optInToggle.checked = false;
+      optInToggle.disabled = true;
+      if (incLogsRow) incLogsRow.hidden = true;
+      incLogs.checked = false;
+      incLogs.disabled = true;
+      clearBtn.hidden = true;
+      crashBanner.hidden = true;
+      updatePreview();
+      return;
+    }
+
+    optInStatus.hidden = false;
+    if (optInRow) optInRow.hidden = false;
+    optInToggle.disabled = false;
+    if (incLogsRow) incLogsRow.hidden = false;
+
     try {
       const nextState = await getJson('/api/diagnostics/state');
-      if (!nextState) return;
+      if (!nextState) {
+        updatePreview();
+        return;
+      }
       diagState = nextState;
       optInToggle.checked = Boolean(diagState.isEnabled);
       optInStatus.textContent = diagState.isEnabled
@@ -108,8 +138,8 @@ export function initDiagnosticsUi({ showToast, openSheet, closeSheet }) {
       } else {
         recentLogs = [];
       }
-      updatePreview();
     } catch {}
+    updatePreview();
   }
 
   function currentPayload() {

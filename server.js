@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { closeApp, getAppStatus, getRunningProcessMap, openApp } from './lib/apps.js';
 import { createAuthManager } from './lib/auth.js';
 import { createDiagnosticsManager } from './lib/diagnostics.js';
-import { getUserAccess, loadConfig, reorderApps } from './lib/config.js';
+import { getUserAccess, isDiagnosticsAdmin, loadConfig, reorderApps } from './lib/config.js';
 import { readJsonBody, rejectIfCrossOriginPost, sendJson, serveStatic, streamFile } from './lib/http-utils.js';
 import { getAppIconPath } from './lib/icons.js';
 import { isClientAllowed, isHostAllowed, isLoopback, readCertExpiryInfo } from './lib/network.js';
@@ -138,6 +138,7 @@ async function main() {
           authenticated: Boolean(session),
           username: session?.username || null,
           permissions: access ? access.permissions : null,
+          diagnosticsAdmin: session ? isDiagnosticsAdmin(config, session.username, access) : false,
           wifi: {
             interface: wifi.name,
             address: wifi.address,
@@ -228,6 +229,7 @@ async function main() {
           apps,
           system,
           permissions: access.permissions,
+          diagnosticsAdmin: isDiagnosticsAdmin(config, session.username, access),
           pollIntervalMs: config.server.pollIntervalMs || 4000,
           updatedAt: config.updatedAt,
         });
@@ -266,16 +268,8 @@ async function main() {
         return sendJson(res, 200, system);
       }
 
-      const isDiagnosticsAdmin =
-        !config.users ||
-        (access.hasUserProfile &&
-          (config.users[session.username]?.apps === '*' ||
-            (access.permissions.unlock && access.permissions.powerActions.length > 0)));
-
-      if (pathname.startsWith('/api/diagnostics/')) {
-        if (!isDiagnosticsAdmin) {
-          return sendJson(res, 403, { error: 'Diagnostics access is restricted to admin users.' });
-        }
+      if (pathname.startsWith('/api/diagnostics/') && !isDiagnosticsAdmin(config, session.username, access)) {
+        return sendJson(res, 403, { error: 'Diagnostics access is restricted to admin users.' });
       }
 
       if (pathname === '/api/diagnostics/state' && req.method === 'GET') {
@@ -371,6 +365,9 @@ async function main() {
 
         const body = await readJsonBody(req);
         const status = await closeApp(app, { force: Boolean(body.force) });
+        if (status.closeErrors?.length) {
+          diagnostics.log('W', 'apps', `close ${app.id}: ${status.closeErrors.join(' | ')}`);
+        }
         return sendJson(res, 200, { ok: true, action: 'close', app: status });
       }
 

@@ -100,8 +100,10 @@ code,
   font-weight: 660;
 }
 
-.filter-bar.has-pill .chip.is-active:hover {
-  background: transparent;
+@media (hover: hover) {
+  .filter-bar.has-pill .chip.is-active:hover {
+    background: transparent;
+  }
 }
 
 /* Directional Grid & Empty-State Transitions */
@@ -314,10 +316,10 @@ code,
 
 /* Playful Tile Launch: grows into "opening", settles as awake only after backend confirms */
 .app-grid:not(.is-reordering) .app-tile {
-  transition: transform 260ms var(--ease-expressive), background-color 220ms ease, border-radius 220ms ease, box-shadow 260ms var(--ease-expressive), color 180ms ease, opacity 160ms ease;
+  transition: transform 260ms var(--ease-expressive), background-color 220ms ease, border-radius 220ms ease, color 180ms ease, opacity 160ms ease;
 }
 .app-tile .tile-icon-box {
-  transition: transform 260ms var(--ease-expressive), background-color 220ms ease, box-shadow 260ms var(--ease-expressive);
+  transition: transform 260ms var(--ease-expressive), background-color 220ms ease;
 }
 .app-grid:not(.is-reordering) .app-tile.is-opening {
   opacity: 1;
@@ -394,7 +396,7 @@ code,
     background: var(--primary-container);
     box-shadow: inset 0 0 0 2px var(--primary), 0 10px 24px color-mix(in srgb, var(--primary) 32%, transparent);
   }
-  .app-tile.is-opening .app-logo-img { opacity: 1; }
+  .app-tile.is-opening .tile-icon-box.has-logo .app-logo-img { opacity: 1; }
   .app-tile.is-opening .live-dot {
     opacity: 0.92;
     background: var(--primary);

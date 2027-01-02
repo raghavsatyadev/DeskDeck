@@ -415,9 +415,9 @@
             </button>
           </div>
           <p id="diag-optin-status" class="sheet-copy">Off. Nothing is captured locally until you enable this.</p>
-          <label class="diag-check-row">
-            <input id="diag-optin-toggle" type="checkbox" />
+          <label id="diag-optin-row" class="drawer-toggle-row">
             <span>Enable local crash &amp; diagnostic logs (stored only on PC)</span>
+            <input id="diag-optin-toggle" class="onb-switch" type="checkbox" />
           </label>
           <div id="diag-crash-banner" class="diag-crash-banner" hidden>
             <strong>Previous crash captured:</strong> <span id="diag-crash-summary"></span>
@@ -429,9 +429,9 @@
               <label><input type="radio" name="diag-kind" value="feedback" /><span>Feedback</span></label>
             </div>
             <input id="diag-title" class="field-input" type="text" aria-label="Short title" placeholder="Short title" />
-            <textarea id="diag-desc" class="field-input" rows="3" aria-label="Description" placeholder="What happened? Steps to reproduce..."></textarea>
+            <textarea id="diag-desc" class="field-input" rows="3" aria-label="Description" placeholder="What happened? Steps to reproduce&hellip;"></textarea>
             <label class="diag-check-row"><input id="diag-inc-env" type="checkbox" checked /><span>Include app &amp; OS info</span></label>
-            <label class="diag-check-row"><input id="diag-inc-logs" type="checkbox" /><span>Include recent redacted local logs</span></label>
+            <label id="diag-inc-logs-row" class="diag-check-row"><input id="diag-inc-logs" type="checkbox" /><span>Include recent redacted local logs</span></label>
             <details class="diag-preview-box">
               <summary>Preview exact GitHub issue</summary>
               <pre id="diag-preview" class="diag-preview-pre"></pre>

@@ -29,7 +29,9 @@
   transition: background-color 140ms ease, color 140ms ease;
 }
 
-.mode-pill:hover { color: var(--ink); }
+@media (hover: hover) {
+  .mode-pill:hover { color: var(--ink); }
+}
 
 .mode-pill.is-active {
   background: var(--energy-cobalt);
